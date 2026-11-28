@@ -32,6 +32,9 @@ import "./styles/v3-audit-phone.css";
 import "./styles/v3-settings-phone.css";
 import "./styles/v3-dash-web.css";
 import "./styles/v3-users-web.css";
+import { reloadForNewVersion } from "@/components/PageErrorBoundary";
+// a new deploy removed the old code files this tab still points at: reload once instead of showing an error
+window.addEventListener("vite:preloadError", (e) => { if (reloadForNewVersion()) e.preventDefault(); });
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
