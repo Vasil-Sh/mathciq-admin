@@ -732,3 +732,4 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 @media (prefers-reduced-motion: reduce) { .v3-tgs-tile, .v3-tgs-bar i, .v3-tgs-wrr > i em, .v3-tgs-tip, .v3-tgs-load i { animation: none; } }
 .v3-tgs-dot:focus { outline: none; }
 .v3-tgs-dot:focus-visible::after { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3a6df0; }
+.v3-tgs-row.is-static { cursor: default; }

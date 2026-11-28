@@ -260,12 +260,11 @@ function MoreText({ text, cap }: { text: string; cap?: boolean }) {
 function Shots({ urls, big }: { urls?: string[]; big?: boolean }) {
   const [bad, setBad] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const phone = useMedia("(max-width: 767px)");
   const ok = (urls || []).filter((u) => !bad.includes(u));
   if (!ok.length) return null;
   return <>
-    <span className={`v3-tg-shots${big ? " is-big" : ""}`}>{ok.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); if (!phone) { e.preventDefault(); setOpen(u); } }}><img src={u} alt="Скрін ставки" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad((b) => [...b, u])} /></a>)}</span>
-    {!phone && <Dialog open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }}>
+    <span className={`v3-tg-shots${big ? " is-big" : ""}`}>{ok.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); e.preventDefault(); setOpen(u); }}><img src={u} alt="Скрін ставки" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad((b) => [...b, u])} /></a>)}</span>
+    {<Dialog open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }}>
       <DialogContent className="v3-tgw-lb" onClick={(e) => e.stopPropagation()}>
         <DialogTitle className="v3-sr">Скрін ставки</DialogTitle>
         <DialogDescription className="v3-sr">Повний розмір</DialogDescription>
@@ -935,10 +934,12 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
             aria-label={md === "money" ? `Квиток ${when(p.at)}, баланс ${cash(p.v, cc)}` : `${xLab(p.at)}: ${sgn(p.v)}%`}
             onPointerEnter={() => setHov(i)} onFocus={() => setHov(i)} onClick={() => { setHov(i); if (md === "money" && p.postId != null) setSlipAt(p.postId); }} />
         ))}
+        {hp && md === "roi" && hov != null && hov > 0 && (() => { const raw = st.chart.length === 1 ? [{ day: st.chart[0].day, claimed: 0, ours: 0 }, ...st.chart] : st.chart, d = raw[hov], prev = raw[hov - 1]; return d && <div className="v3-tgs-tip" style={{ left: `${Math.min(80, Math.max(20, (X(hov) / W) * 100))}%`, top: `${(Y(hp.v) / H) * 100}%` }}><b>{xLab(hp.at)}</b><span>За нашим рахунком {sgn(d.ours)} од.{d.claimed !== d.ours ? ` · за каналом ${sgn(d.claimed)} од.` : ""}</span><em className={tone(d.ours - (prev?.ours ?? 0))}>за день {sgn(Math.round((d.ours - (prev?.ours ?? 0)) * 100) / 100)} од.</em></div>; })()}
         {hp && md === "money" && hs && <div className="v3-tgs-tip" style={{ left: `${Math.min(80, Math.max(20, (X(hov!) / W) * 100))}%`, top: `${(Y(hp.v) / H) * 100}%` }}><b>{hs.team1 && hs.team2 ? `${hs.team1} — ${hs.team2}` : hs.pick || "Квиток"}</b><span>{slipLine(hs)}</span><em className={hs.profit != null ? tone(hs.profit) : ""}>{hs.profit != null ? cash(hs.profit, hs.currency || cc) : "у грі"} · натисніть — квиток</em></div>}
       </div>
       <div className="v3-tgs-x"><span>{xLab(pts[1]?.at || pts[0].at)}</span>{md === "money" && <span className="v3-tgs-leg"><i className="is-up" />виграш <i className="is-down" />програш</span>}<span>{xLab(pts[pts.length - 1].at)}</span></div>
       {md === "money" && (() => { const k = hov ?? pts.length - 1, x = slipOf(pts[k]?.postId); return x && <button type="button" className="v3-tgs-row" onClick={() => setSlipAt(x.postId)}><i className={pts[k].up ? "is-up" : "is-down"} aria-hidden="true" /><span><b>{x.team1 && x.team2 ? `${x.team1} — ${x.team2}` : x.pick || "Квиток"}</b><small>{slipLine(x)}</small></span><strong className={x.profit != null ? tone(x.profit) : ""}>{x.profit != null ? cash(x.profit, x.currency || cc) : "у грі"}</strong><ChevronRight size={16} aria-hidden="true" /></button>; })()}
+      {md === "roi" && hov != null && hov > 0 && hp && <div className="v3-tgs-row is-static"><i className={hp.up ? "is-up" : "is-down"} aria-hidden="true" /><span><b>{xLab(hp.at)}</b><small>За нашим рахунком {sgn(hp.v)} од. на кінець дня</small></span></div>}
       <span className="v3-tgs-sum">{md === "money" ? <>Разом <b className={tone(lastV)}>{cash(lastV, cc)}</b> · {st.money!.points.length} {plural(st.money!.points.length, "розрахований квиток", "розраховані квитки", "розрахованих квитків")}</> : <>За нашим рахунком <b className={tone(lastV)}>{sgn(lastV)} од.</b></>}</span>
     </div>
   );
