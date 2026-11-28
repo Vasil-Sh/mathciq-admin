@@ -1659,8 +1659,9 @@
   body:has(.v3-tgw) .v3-sheet.v3-tg-sheet::before { display: none; }
   body:has(.v3-tgw) .v3-sheet.v3-tg-slipsm { width: min(820px, calc(100vw - 32px)) !important; }
   body:has(.v3-tgw) .v3-sheet.v3-tg-statsm { width: min(980px, calc(100vw - 32px)) !important; }
-  body:has(.v3-tgw) .v3-sheet.v3-tg-sheet .v3-mxp-acts { display: flex; justify-content: flex-end; }
-  body:has(.v3-tgw) .v3-sheet.v3-tg-sheet .v3-mxp-acts > button { flex: 0 0 auto; min-width: 120px; }
+  body:has(.v3-tgw) .v3-sheet.v3-tg-sheet .v3-mxp-acts { display: flex; justify-content: flex-end; gap: 8px; }
+  body:has(.v3-tgw) .v3-sheet.v3-tg-sheet .v3-mxp-acts > button { flex: 0 0 auto; min-width: 120px; padding: 0 20px; white-space: nowrap; }
+  body:has(.v3-tgw) .v3-sheet.v3-tg-sheet .v3-mxp-acts > button:only-child { min-width: 140px; }
   .v3-tg-statsm .v3-tgs-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .v3-tg-statsm .v3-tgs-tile.is-m { grid-column: auto; }
   .v3-tg-statsm .v3-tgs-tile > b { font-size: 24px; }
@@ -1790,3 +1791,4 @@
 }
 .v3-tgw-lbh { display: none; color: rgba(255, 255, 255, .75); font-size: 12px; }
 @media (max-width: 767px) { .v3-tgw-lbh { display: block; } }
+@media (min-width: 768px) { .v3-tgw-fix .v3-mxp-acts > button { min-width: 0; padding: 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
