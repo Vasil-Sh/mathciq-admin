@@ -733,3 +733,6 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tgs-dot:focus { outline: none; }
 .v3-tgs-dot:focus-visible::after { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #3a6df0; }
 .v3-tgs-row.is-static { cursor: default; }
+.v3-tgs-bar small.is-ok { color: #1f8a4c !important; }
+.v3-tgs-bar small.is-bad { color: #d23b2f !important; }
+.v3-tgs-bar small { white-space: nowrap; }

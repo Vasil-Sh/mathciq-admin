@@ -936,13 +936,13 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
             aria-label={md === "money" ? `Квиток ${when(p.at)}, баланс ${cash(p.v, cc)}` : `${xLab(p.at)}: ${sgn(p.v)}%`}
             onPointerEnter={() => setHov(i)} onFocus={() => setHov(i)} onClick={() => { setHov(i); if (md === "money" && p.postId != null) setSlipAt(p.postId); }} />
         ))}
-        {hp && md === "roi" && hov != null && hov > 0 && (() => { const raw = st.chart.length === 1 ? [{ day: st.chart[0].day, claimed: 0, ours: 0 }, ...st.chart] : st.chart, d = raw[hov], prev = raw[hov - 1]; return d && <div className="v3-tgs-tip" style={{ left: `${Math.min(80, Math.max(20, (X(hov) / W) * 100))}%`, top: `${(Y(hp.v) / H) * 100}%` }}><b>{xLab(hp.at)}</b><span>За нашим рахунком {sgn(d.ours)} од.{d.claimed !== d.ours ? ` · за каналом ${sgn(d.claimed)} од.` : ""}</span><em className={tone(d.ours - (prev?.ours ?? 0))}>за день {sgn(Math.round((d.ours - (prev?.ours ?? 0)) * 100) / 100)} од.</em></div>; })()}
+        {hp && md === "roi" && hov != null && hov > 0 && (() => { const raw = st.chart.length === 1 ? [{ day: st.chart[0].day, claimed: 0, ours: 0 }, ...st.chart] : st.chart, d = raw[hov], prev = raw[hov - 1]; return d && <div className="v3-tgs-tip" style={{ left: `${Math.min(80, Math.max(20, (X(hov) / W) * 100))}%`, top: `${(Y(hp.v) / H) * 100}%` }}><b>{xLab(hp.at)}</b><span>Хто ставив по 100 на кожен прогноз, мав на цей день {sgn(d.ours)}{d.claimed !== d.ours ? ` (за даними каналу ${sgn(d.claimed)})` : ""}</span><em className={tone(d.ours - (prev?.ours ?? 0))}>За цей день {sgn(Math.round(d.ours - (prev?.ours ?? 0)))} з кожних 100 на прогноз</em></div>; })()}
         {hp && md === "money" && hs && <div className="v3-tgs-tip" style={{ left: `${Math.min(80, Math.max(20, (X(hov!) / W) * 100))}%`, top: `${(Y(hp.v) / H) * 100}%` }}><b>{hs.team1 && hs.team2 ? `${hs.team1} — ${hs.team2}` : hs.pick || "Квиток"}</b><span>{slipLine(hs)}</span><em className={hs.profit != null ? tone(hs.profit) : ""}>{hs.profit != null ? cash(hs.profit, hs.currency || cc) : "у грі"} · натисніть — квиток</em></div>}
       </div>
       <div className="v3-tgs-x"><span>{xLab(pts[1]?.at || pts[0].at)}</span>{md === "money" && <span className="v3-tgs-leg"><i className="is-up" />виграш <i className="is-down" />програш</span>}<span>{xLab(pts[pts.length - 1].at)}</span></div>
       {md === "money" && (() => { const k = hov ?? pts.length - 1, x = slipOf(pts[k]?.postId); return x && <button type="button" className="v3-tgs-row" onClick={() => setSlipAt(x.postId)}><i className={pts[k].up ? "is-up" : "is-down"} aria-hidden="true" /><span><b>{x.team1 && x.team2 ? `${x.team1} — ${x.team2}` : x.pick || "Квиток"}</b><small>{slipLine(x)}</small></span><strong className={x.profit != null ? tone(x.profit) : ""}>{x.profit != null ? cash(x.profit, x.currency || cc) : "у грі"}</strong><ChevronRight size={16} aria-hidden="true" /></button>; })()}
-      {md === "roi" && hov != null && hov > 0 && hp && <div className="v3-tgs-row is-static"><i className={hp.up ? "is-up" : "is-down"} aria-hidden="true" /><span><b>{xLab(hp.at)}</b><small>За нашим рахунком {sgn(hp.v)} од. на кінець дня</small></span></div>}
-      <span className="v3-tgs-sum">{md === "money" ? <>Разом <b className={tone(lastV)}>{cash(lastV, cc)}</b> · {st.money!.points.length} {plural(st.money!.points.length, "розрахований квиток", "розраховані квитки", "розрахованих квитків")}</> : <>За нашим рахунком <b className={tone(lastV)}>{sgn(lastV)} од.</b></>}</span>
+      {md === "roi" && hov != null && hov > 0 && hp && <div className="v3-tgs-row is-static"><i className={hp.up ? "is-up" : "is-down"} aria-hidden="true" /><span><b>{xLab(hp.at)}</b><small>Хто ставив по 100 на кожен прогноз, мав {sgn(hp.v)} на кінецьь дня</small></span></div>}
+      <span className="v3-tgs-sum">{md === "money" ? <>Разом <b className={tone(lastV)}>{cash(lastV, cc)}</b> · {st.money!.points.length} {plural(st.money!.points.length, "розрахований квиток", "розраховані квитки", "розрахованих квитків")}</> : <>Хто ставив по 100 на кожен прогноз — разом <b className={tone(lastV)}>{sgn(lastV)}</b> (перевірено нашим рахунком)</>}</span>
     </div>
   );
   // ── money by month ──
@@ -952,7 +952,7 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
     const val = (m: typeof cur) => (useMoney ? m.money : m.roi);
     const mName = (mm: string, long = false) => { const t = new Date(`${mm}-15T12:00:00Z`).toLocaleDateString("uk-UA", { month: long ? "long" : "short", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
     const cols = [...ms.slice(0, 4)].reverse(), mx = Math.max(1, ...cols.map((m) => Math.abs(val(m) ?? 0)));
-    const fmt = (v: number | null) => (v == null ? "—" : useMoney ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}` : `${sgn(v)}%`);
+    const fmt = (v: number | null) => (v == null ? "—" : useMoney ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v)).toLocaleString("uk-UA")} ${CU}` : `${sgn(v)}%`);
     const line2 = (m: typeof cur) => `${mName(m.month, true)} · ${m.won + m.lost ? `${m.won}–${m.lost}` : "без прогнозів"}${m.roi != null ? ` · ROI ${sgn(m.roi)}%` : ""}`;
     const dv = !other ? null : useMoney ? (cur.money != null && other.money != null ? Math.round((cur.money - other.money) * 100) / 100 : null) : cur.roi != null && other.roi != null ? cur.roi - other.roi : null;
     const dr = other && cur.roi != null && other.roi != null ? cur.roi - other.roi : null;
@@ -962,8 +962,8 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
           {others.length > 0 && <div className="v3-tgs-seg" role="radiogroup" aria-label="Порівняти з місяцем">{others.map((m) => <button key={m.month} type="button" role="radio" aria-checked={other?.month === m.month} className={other?.month === m.month ? "is-on" : ""} onClick={() => setCmpM(m.month)}>{mName(m.month)}</button>)}</div>}</div>
         <div className="v3-tgs-bars">{cols.map((m) => { const v = val(m) ?? 0, h = Math.max(4, (Math.abs(v) / mx) * 100), isCur = m.month === cur.month, isCmp = m.month === other?.month; return (
           <div key={m.month} className={`v3-tgs-bar${isCur ? " is-cur" : ""}${isCmp ? " is-cmp" : ""}`}>
-            <div className="v3-tgs-bpos">{v > 0 && <><small>{fmt(v)}</small><i className="is-up" style={{ height: `${h}%` }} /></>}</div>
-            <div className="v3-tgs-bneg">{v < 0 && <><i className="is-down" style={{ height: `${h}%` }} /><small>{fmt(v)}</small></>}{v === 0 && <small className="is-zero">{val(m) == null ? "—" : "0"}</small>}</div>
+            <div className="v3-tgs-bpos">{v > 0 && <><small className="is-ok">{fmt(v)}</small><i className="is-up" style={{ height: `${h}%` }} /></>}</div>
+            <div className="v3-tgs-bneg">{v < 0 && <><i className="is-down" style={{ height: `${h}%` }} /><small className="is-bad">{fmt(v)}</small></>}{v === 0 && <small className="is-zero">{val(m) == null ? "—" : "0"}</small>}</div>
             <span>{mName(m.month)}</span>
           </div>
         ); })}</div>
