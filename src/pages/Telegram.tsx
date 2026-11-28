@@ -260,15 +260,17 @@ function MoreText({ text, cap }: { text: string; cap?: boolean }) {
 function Shots({ urls, big }: { urls?: string[]; big?: boolean }) {
   const [bad, setBad] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const ok = (urls || []).filter((u) => !bad.includes(u));
   if (!ok.length) return null;
   return <>
     <span className={`v3-tg-shots${big ? " is-big" : ""}`}>{ok.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); e.preventDefault(); setOpen(u); }}><img src={u} alt="Скрін ставки" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad((b) => [...b, u])} /></a>)}</span>
     {<Dialog open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }}>
-      <DialogContent className="v3-tgw-lb" onClick={(e) => e.stopPropagation()}>
+      <DialogContent className="v3-tgw-lb" onClick={(e) => { e.stopPropagation(); if (!(e.target as HTMLElement).closest("img, .v3-tgw-lbf")) setOpen(null); }} onPointerDown={(e) => { swipe.current = { y: e.clientY, x: e.clientX }; }} onPointerUp={(e) => { const s0 = swipe.current; swipe.current = null; if (s0 && e.clientY - s0.y > 70 && Math.abs(e.clientX - s0.x) < 80) setOpen(null); }}>
         <DialogTitle className="v3-sr">Скрін ставки</DialogTitle>
         <DialogDescription className="v3-sr">Повний розмір</DialogDescription>
-        {open && <img src={open} alt="Скрін ставки" referrerPolicy="no-referrer" />}
+        {open && <img src={open} alt="Скрін ставки" referrerPolicy="no-referrer" draggable={false} />}
+        <span className="v3-tgw-lbh">Торкніться поза скріном або змахніть униз, щоб закрити</span>
         <div className="v3-tgw-lbf">{ok.length > 1 && <span>{ok.indexOf(open || "") + 1} з {ok.length}</span>}{ok.length > 1 && <><button type="button" aria-label="Попередній" onClick={() => setOpen(ok[(ok.indexOf(open || "") - 1 + ok.length) % ok.length])}><ChevronLeft size={18} /></button><button type="button" aria-label="Наступний" onClick={() => setOpen(ok[(ok.indexOf(open || "") + 1) % ok.length])}><ChevronRight size={18} /></button></>}<a href={open || ""} target="_blank" rel="noreferrer">Відкрити оригінал<ExternalLink size={13} aria-hidden="true" /></a><button type="button" className="is-x" aria-label="Закрити" onClick={() => setOpen(null)}><X size={16} /></button></div>
       </DialogContent>
     </Dialog>}

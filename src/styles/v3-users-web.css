@@ -1775,7 +1775,7 @@
 @media (min-width: 768px) and (prefers-reduced-motion: reduce) { .v3-tgw-lb img { animation: none; } }
 
 /* screenshot lightbox (Telegram) — phone and web */
-.v3-tgw-lb { overflow: visible !important; left: 50% !important; top: 50% !important; right: auto !important; bottom: auto !important; max-height: none !important; animation: none !important; display: flex !important; flex-direction: column; align-items: center; gap: 10px; width: auto !important; max-width: min(92vw, 1100px) !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; transform: translate(-50%, -50%) !important; }
+.v3-tgw-lb { overflow: visible !important; inset: 0 !important; justify-content: center; max-width: none !important; width: 100vw !important; height: 100dvh !important; touch-action: pan-x; left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; max-height: none !important; animation: none !important; display: flex !important; flex-direction: column; align-items: center; gap: 10px; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; transform: none !important; }
 .v3-tgw-lb > .v3-modal-x { display: none; }
 .v3-tgw-lb img { display: block; max-width: min(92vw, 1100px); max-height: calc(88vh - 56px); border-radius: 14px; background: #1b2230; object-fit: contain; animation: v3-menu-in .2s ease-out both; }
 .v3-tgw-lbf { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 999px; background: rgba(17, 21, 28, .85); color: #fff; font-size: 12.5px; }
@@ -1788,3 +1788,5 @@
   .v3-mxw-tools:has(.v3-mxw-nightc) { align-items: stretch; }
   .v3-mxw-tools .v3-mxw-nightc { box-sizing: border-box; height: auto; max-height: none; align-self: stretch; padding-top: 0; padding-bottom: 0; }
 }
+.v3-tgw-lbh { display: none; color: rgba(255, 255, 255, .75); font-size: 12px; }
+@media (max-width: 767px) { .v3-tgw-lbh { display: block; } }
