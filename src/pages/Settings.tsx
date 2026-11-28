@@ -956,7 +956,7 @@ function IconBadgeRow() {
 }
 
 // ───────────────────────── server errors (phone) ─────────────────────────
-const ERR_SRC: Record<ServerError["source"], string> = { api: "API", process: "процес", console: "лог" };
+const ERR_SRC: Record<ServerError["source"], string> = { api: "API", process: "процес", console: "лог", client: "екран" };
 const errAgo = (iso: string) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "щойно" : m < 60 ? `${m} хв тому` : m < 1440 ? `${Math.round(m / 60)} год тому` : new Date(iso).toLocaleDateString("uk-UA", { day: "numeric", month: "short" }); };
 /** Errors the backend kept (Railway's log scrolls away): one row per kind, how often, when; share or mark as fixed. */
 const ERR_SEV = { critical: "Критично", warning: "Увага", info: "Інфо" } as const;
@@ -983,7 +983,7 @@ function ErrorsSection({ all, n }: { all: boolean; n: number }) {
     <Section id="errors" n={n} all={all} title="Помилки сервера" sub="Що падало на бекенді за 30 днів. Однакові помилки зведені в одну з лічильником.">
       {list === null ? <p className="v3-st-errnone">Завантажуємо…</p>
         : err ? <div className="v3-st-errnone"><span>Не вдалося завантажити: {err}</span><button type="button" onClick={load}>Спробувати ще раз</button></div>
-        : !list.length ? <div className="v3-st-errz"><i aria-hidden="true"><Check size={22} strokeWidth={2.6} /></i><b>Помилок немає</b><span>Бекенд працює чисто — за 30 днів нічого не падало. Нові помилки з’являться тут самі.</span></div>
+        : !list.length ? <div className="v3-st-errz"><i aria-hidden="true"><Check size={22} strokeWidth={2.6} /></i><b>Помилок немає</b><span>За 30 днів не падали ні бекенд, ні екрани адмінки. Нові помилки з’являться тут самі.</span></div>
         : <>
           <div className="v3-st-errtop"><p className="v3-st-errsum"><span><b>{list.length} {plural(list.length, "помилка", "помилки", "помилок")}</b> · за 30 днів</span><span>{list.reduce((a, e) => a + e.count, 0)} {plural(list.reduce((a, e) => a + e.count, 0), "падіння", "падіння", "падінь")}</span></p><AskButton className="v3-st-errclr is-top" label="Очистити" ask="Точно очистити?" busy={busy === "all"} onYes={() => void resolve("all")} /></div>
           <ul className="v3-st-errs">{list.map((e, i) => (

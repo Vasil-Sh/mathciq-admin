@@ -389,3 +389,4 @@
 .v3-st-step.is-edit strong input:focus { border-bottom: 2px solid #3a6df0; }
 @media (max-width: 767px) { .v3-st-step.is-edit strong input { font-size: 18px; } }
 .v3-st-step.is-edit strong input::placeholder { color: inherit; opacity: .4; }
+.v3-st-errsrc.is-client { background: #fde2df; color: #c2341f; }

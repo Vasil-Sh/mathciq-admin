@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { reportClientError } from "@/lib/serverErrorsApi";
 
 /**
  * Keeps the shell (header, menu) alive when a page throws while rendering.
@@ -7,7 +8,7 @@ import { Component, type ReactNode } from "react";
 export default class PageErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
   static getDerivedStateFromError(error: Error) { return { error }; }
-  componentDidCatch(error: Error) { console.error("[page]", error); }
+  componentDidCatch(error: Error) { console.error("[page]", error); reportClientError(error, window.location.pathname); }
   componentDidUpdate(prev: { resetKey: string }) { if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: null }); }
   render() {
     if (!this.state.error) return this.props.children;

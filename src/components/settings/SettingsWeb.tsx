@@ -340,7 +340,7 @@ function Account({ me, owner, lastIn, online }: { me: string; owner: boolean; la
 }
 
 // ───── server errors ─────
-const ERR_SRC: Record<ServerError["source"], [string, string]> = { api: ["API", "is-blue"], process: ["процес", "is-violet"], console: ["лог", "is-grey"] };
+const ERR_SRC: Record<ServerError["source"], [string, string]> = { api: ["API", "is-blue"], process: ["процес", "is-violet"], console: ["лог", "is-grey"], client: ["екран", "is-red"] };
 const ERR_SEV = { critical: ["Критично", "is-red"], warning: ["Увага", "is-amber"], info: ["Інфо", "is-blue"] } as const;
 const errAgo = (iso: string) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "щойно" : m < 60 ? `${m} хв тому` : m < 1440 ? `${Math.round(m / 60)} год тому` : `${Math.round(m / 1440)} дн тому`; };
 const dt = (iso: string) => new Date(iso).toLocaleString("uk-UA", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -366,11 +366,11 @@ function Errors({ onCount }: { onCount: (n: number) => void }) {
   }
   const total = (list || []).reduce((a, e) => a + e.count, 0);
   return (
-    <Card title="Помилки сервера" sub="Що падало на бекенді за 30 днів. Однакові помилки зведені в одну з лічильником."
+    <Card title="Помилки сервера" sub="Що падало на бекенді й які екрани адмінки не відкрились у браузері — за 30 днів. Однакові помилки зведені в одну з лічильником."
       aside={list && list.length > 0 ? <button type="button" className={`v3-uwb ${ask ? "is-red" : "is-softred"}`} disabled={busy !== null} onClick={() => resolve("all")}>{busy === "all" ? "Очищаємо…" : ask ? `Точно очистити всі ${list.length}?` : "Очистити все"}</button> : undefined}>
       {list === null ? <div className="v3-adw-skel v3-sw-skel">{[0, 1, 2].map((i) => <i key={i} style={{ height: 56 }} />)}</div>
         : err ? <div className="v3-uw-empty is-err" role="alert"><span>!</span><strong>Не вдалося завантажити</strong><p>{err}</p><div><button type="button" className="v3-uwb is-green" onClick={load}>Спробувати ще раз</button></div></div>
-        : !list.length ? <div className="v3-adw-empty v3-sw-ezero"><span aria-hidden="true"><Check size={20} /></span><strong>Помилок немає</strong><p>Бекенд працює чисто — за 30 днів нічого не падало.</p></div>
+        : !list.length ? <div className="v3-adw-empty v3-sw-ezero"><span aria-hidden="true"><Check size={20} /></span><strong>Помилок немає</strong><p>За 30 днів не падали ні бекенд, ні екрани адмінки.</p></div>
         : <>
           <p className="v3-sw-esum"><b>{list.length} {plural(list.length, "помилка", "помилки", "помилок")}</b> · {total} {plural(total, "раз", "рази", "разів")} за 30 днів</p>
           <div className="v3-sw-errs">{list.map((e, i) => { const on = open === e.id; return (
