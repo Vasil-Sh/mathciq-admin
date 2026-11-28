@@ -1299,6 +1299,34 @@
    "body": {
     "candidates": []
    }
+  },
+  "GET /admin/tg-sources": {
+   "status": 200,
+   "body": {
+    "channels": [],
+    "invites": [],
+    "days": [],
+    "totals": {
+     "channels": 0,
+     "running": 0,
+     "posts24h": 0,
+     "tips24h": 0,
+     "recognized": null,
+     "unknown7d": 0,
+     "queue": 0,
+     "settled30d": 0,
+     "winrate30d": null,
+     "pending": 0
+    },
+    "best": null,
+    "alerts": {
+     "unknown": 0,
+     "mismatches": 0
+    },
+    "accuracy": null,
+    "night": false,
+    "nextAt": null
+   }
   }
  }
 }
