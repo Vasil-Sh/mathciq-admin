@@ -1813,3 +1813,7 @@
 }
 @media (min-width: 768px) { .v3-mxw-tools .v3-spw-kinds .v3-pw-tn { margin-left: 6px; font-weight: 500; opacity: .75; font-variant-numeric: tabular-nums; } .v3-mxw-tools .v3-spw-kinds button.is-on .v3-pw-tn { opacity: .9; } }
 .v3-uerror-ico.is-blue { background: #e6eeff; color: #3a6df0; }
+@media (min-width: 768px) {
+  .v3-mxw-pgrid { align-items: stretch; }
+  .v3-mxw-pgrid > .v3-mxw-pc > .v3-mxw-pf { margin-top: auto; }
+}
