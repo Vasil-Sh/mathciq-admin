@@ -25,10 +25,12 @@ export interface AdStats {
 }
 
 /* ── API ── */
-export const fetchBookmakers = async () => (await api.get<{ bookmakers: Bookmaker[] }>("/admin/bookmakers")).bookmakers || [];
+/** The backend may send a number or null where we keep text (a licence «12345» came back as 12345): normalise once on the way in. */
+const normBm = (b: Bookmaker): Bookmaker => ({ ...b, id: String(b.id), name: String(b.name ?? ""), licenseNumber: b.licenseNumber == null ? "" : String(b.licenseNumber), moderationText: String(b.moderationText ?? ""), link: String(b.link ?? ""), buttonText: String(b.buttonText ?? "") });
+export const fetchBookmakers = async () => ((await api.get<{ bookmakers: Bookmaker[] }>("/admin/bookmakers")).bookmakers || []).map(normBm);
 export const saveBookmaker = async (id: string | null, b: Partial<BookmakerInput>) => id
-  ? (await api.put<{ bookmaker: Bookmaker }>(`/admin/bookmakers/${id}`, b)).bookmaker
-  : (await api.post<{ bookmaker: Bookmaker }>("/admin/bookmakers", b)).bookmaker;
+  ? normBm((await api.put<{ bookmaker: Bookmaker }>(`/admin/bookmakers/${id}`, b)).bookmaker)
+  : normBm((await api.post<{ bookmaker: Bookmaker }>("/admin/bookmakers", b)).bookmaker);
 export const deleteBookmaker = (id: string) => api.delete(`/admin/bookmakers/${id}`);
 export const fetchPromos = async () => (await api.get<{ promos: Promo[] }>("/admin/telegram-promos")).promos || [];
 export const savePromo = async (id: string | null, p: Partial<PromoInput>) => id
@@ -60,7 +62,7 @@ export function textIssues(text: string) {
 
 export type LicState = "none" | "expired" | "soon" | "ok";
 export function licenseState(b: Pick<Bookmaker, "licenseNumber" | "licenseUntil">, today = kyivToday()): { st: LicState; left: number | null } {
-  if (!b.licenseNumber.trim()) return { st: "none", left: null };
+  if (!String(b.licenseNumber ?? "").trim()) return { st: "none", left: null };
   if (!b.licenseUntil) return { st: "ok", left: null };
   const left = days(today, b.licenseUntil);
   return { st: left < 0 ? "expired" : left <= 30 ? "soon" : "ok", left };

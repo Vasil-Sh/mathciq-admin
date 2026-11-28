@@ -1792,3 +1792,4 @@
 .v3-tgw-lbh { display: none; color: rgba(255, 255, 255, .75); font-size: 12px; }
 @media (max-width: 767px) { .v3-tgw-lbh { display: block; } }
 @media (min-width: 768px) { .v3-tgw-fix .v3-mxp-acts > button { min-width: 0; padding: 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+@media (min-width: 768px) { body:has(.v3-adw) .v3-bed-prev .v3-bed-alert.is-warn { background: #fff3dc; border: 1px solid #f3d9a6; color: #6b4a00; } body:has(.v3-adw) .v3-bed-prev .v3-bed-alert.is-warn svg { color: #b46a00; } }

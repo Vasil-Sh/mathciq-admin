@@ -42,7 +42,7 @@ export default function PartnersWeb({ list, stats, settings, online, today, relo
 
   async function save() {
     if (!f.name.trim()) { toast.error("Вкажіть назву партнера"); document.getElementById("bmw-name")?.focus(); return; }
-    if (!f.licenseNumber.trim()) { toast.error("Вкажіть номер ліцензії PlayCity", { description: "Без ліцензії партнер не показується" }); document.getElementById("bmw-lic")?.focus(); return; }
+    if (!String(f.licenseNumber ?? "").trim()) { toast.error("Вкажіть номер ліцензії PlayCity", { description: "Без ліцензії партнер не показується" }); document.getElementById("bmw-lic")?.focus(); return; }
     if (linkBad) { toast.error("Посилання має починатися з https://"); document.getElementById("bmw-link")?.focus(); return; }
     if (issues.rules.length) { toast.error("Текст кнопки не пройшов перевірку", { description: "Приберіть «бонус», «безплатно» і обіцянки заробітку" }); return; }
     setSaving(true);
