@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import RollingNumber from "@/components/RollingNumber";
@@ -259,9 +259,21 @@ function MoreText({ text, cap }: { text: string; cap?: boolean }) {
 
 function Shots({ urls, big }: { urls?: string[]; big?: boolean }) {
   const [bad, setBad] = useState<string[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const phone = useMedia("(max-width: 767px)");
   const ok = (urls || []).filter((u) => !bad.includes(u));
   if (!ok.length) return null;
-  return <span className={`v3-tg-shots${big ? " is-big" : ""}`}>{ok.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><img src={u} alt="Скрін ставки" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad((b) => [...b, u])} /></a>)}</span>;
+  return <>
+    <span className={`v3-tg-shots${big ? " is-big" : ""}`}>{ok.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" onClick={(e) => { e.stopPropagation(); if (!phone) { e.preventDefault(); setOpen(u); } }}><img src={u} alt="Скрін ставки" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad((b) => [...b, u])} /></a>)}</span>
+    {!phone && <Dialog open={!!open} onOpenChange={(o) => { if (!o) setOpen(null); }}>
+      <DialogContent className="v3-tgw-lb" onClick={(e) => e.stopPropagation()}>
+        <DialogTitle className="v3-sr">Скрін ставки</DialogTitle>
+        <DialogDescription className="v3-sr">Повний розмір</DialogDescription>
+        {open && <img src={open} alt="Скрін ставки" referrerPolicy="no-referrer" />}
+        <div className="v3-tgw-lbf">{ok.length > 1 && <span>{ok.indexOf(open || "") + 1} з {ok.length}</span>}{ok.length > 1 && <><button type="button" aria-label="Попередній" onClick={() => setOpen(ok[(ok.indexOf(open || "") - 1 + ok.length) % ok.length])}><ChevronLeft size={18} /></button><button type="button" aria-label="Наступний" onClick={() => setOpen(ok[(ok.indexOf(open || "") + 1) % ok.length])}><ChevronRight size={18} /></button></>}<a href={open || ""} target="_blank" rel="noreferrer">Відкрити оригінал<ExternalLink size={13} aria-hidden="true" /></a><button type="button" className="is-x" aria-label="Закрити" onClick={() => setOpen(null)}><X size={16} /></button></div>
+      </DialogContent>
+    </Dialog>}
+  </>;
 }
 
 export default function Telegram() {
@@ -480,8 +492,8 @@ export default function Telegram() {
             <Dialog open={more} onOpenChange={setMore}>
               <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet v3-tg-statsm">
                 <DialogTitle>Статистика каналу</DialogTitle>
-                <DialogDescription>{ch.title || at(ch.handle)} · окупність, гроші, серії, вінрейт</DialogDescription>
-                <ChannelStats handle={ch.handle} />
+                <DialogDescription>{ch.title || at(ch.handle)} · за весь час</DialogDescription>
+                <ChannelStats handle={ch.handle} ch={ch} />
                 <p className="v3-tg-kvn">«Окупність» — скільки приносить кожні 100 поставлених за прогнозами каналу. Повтори одного прогнозу рахуємо раз.</p>
                 <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={() => setMore(false)}>Закрити</button></div>
               </DialogContent>
@@ -866,87 +878,111 @@ export default function Telegram() {
 }
 
 /** Profit by day (the channel's results and ours), by game / market, streaks, the channel's own summaries next to ours. */
-function ChannelStats({ handle }: { handle: string }) {
+function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
   const [st, setSt] = useState<TgStats | null>(null);
   useEffect(() => { setSt(null); fetchTgStats(handle).then(setSt).catch(() => setSt(null)); }, [handle]);
-  // a point of «Гроші каналу» tapped: the slip behind it in a sheet
-  const [slipAt, setSlipAt] = useState<number | null>(null);
+  // the slips behind the money points (for the tooltip / the row under the chart, and the slip sheet)
   const [slips, setSlips] = useState<TgSlip[] | null>(null);
-  const openSlip = (id?: number) => { if (id == null) return; setSlipAt(id); if (!slips) fetchTgSlips(handle).then(setSlips).catch(() => setSlips([])); };
-  const shown = slipAt == null ? null : slips?.find((x) => x.postId === slipAt) ?? null;
-  // «Порівняння місяців»: this month against one the admin picks (the month before by default)
+  useEffect(() => { setSlips(null); fetchTgSlips(handle).then(setSlips).catch(() => setSlips([])); }, [handle]);
+  const [slipAt, setSlipAt] = useState<number | null>(null);
+  const [hov, setHov] = useState<number | null>(null);
+  const [mode, setMode] = useState<"money" | "roi">("money");
   const [cmpM, setCmpM] = useState<string | null>(null);
-  if (!st || (!st.chart.length && !st.summaries.length && !st.money?.points.length)) return null;
-  const pts = st.chart.length === 1 ? [{ day: st.chart[0].day, claimed: 0, ours: 0 }, ...st.chart] : st.chart;
-  const W = 320, H = 120, P = 6, all = pts.flatMap((p) => [p.claimed, p.ours, 0]), lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
-  const x = (i: number) => P + (i / Math.max(1, pts.length - 1)) * (W - 2 * P), y = (v: number) => P + (1 - (v - lo) / span) * (H - 2 * P);
-  const line = (k: "claimed" | "ours") => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join(" ");
-  const area = `${line("ours")} L${x(pts.length - 1).toFixed(1)},${y(0).toFixed(1)} L${x(0).toFixed(1)},${y(0).toFixed(1)} Z`;
-  const last = pts[pts.length - 1], same = st.chart.every((p) => p.claimed === p.ours), sgn = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`;
-  const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("uk-UA", { day: "numeric", month: "short", timeZone: "UTC" });
-  const rows = (title: string, list: TgStats["byGame"]) => list.length > 0 && <div className="v3-tg-wr"><span className="v3-tg-sth">{title}</span>{list.map((r) => (
-    <div key={r.name} className="v3-tg-wrrow"><span className="n">{r.name}</span><span className="bar" aria-hidden="true"><i style={{ width: `${r.winrate}%` }} className={r.winrate >= 55 ? "is-ok" : r.winrate < 45 ? "is-bad" : ""} /></span><b>{r.winrate}%</b><small>{r.won}–{r.lost}{r.roi != null ? ` · ROI ${sgn(r.roi)}%` : ""}</small></div>
+  if (!st || (!st.chart.length && !st.summaries.length && !st.money?.points.length)) return <div className="v3-tgs-load" aria-busy="true"><i /><i /><i /></div>;
+  const shown = slipAt == null ? null : slips?.find((x) => x.postId === slipAt) ?? null;
+  const sgn = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v)}`;
+  const A = ch?.all, m0 = ch?.money?.[0], cc = st.money?.currency || m0?.currency || "", CU = CUR[cc] || cc;
+  const nFix = (v: number) => v.toLocaleString("uk-UA", { maximumFractionDigits: 2 });
+  const hasMoney = !!st.money && st.money.points.length > 0, hasRoi = st.chart.length > 0;
+  const md = hasMoney && hasRoi ? mode : hasMoney ? "money" : "roi";
+  // ── tiles ──
+  const roiAll = A?.ours?.roi ?? A?.roi ?? null;
+  const tiles: { k: string; l: string; v: string; n: string; c: string }[] = [];
+  if (m0) tiles.push({ k: "m", l: "Гроші за квитками", v: cash(m0.profit, m0.currency), n: `${m0.bets} ${plural(m0.bets, "квиток", "квитки", "квитків")}${m0.roi != null ? ` · ROI грошей ${pct(Math.round(m0.roi))}` : ""}`, c: tone(m0.profit) });
+  tiles.push({ k: "r", l: "Окупність", v: pct(roiAll), n: "на 1 одиницю ставки", c: tone(roiAll) });
+  if (A) tiles.push({ k: "w", l: "Вінрейт", v: A.winrate != null ? `${A.winrate}%` : "—", n: `${A.won}–${A.lost}${A.pending ? ` · очікують ${A.pending}` : ""}`, c: A.winrate == null ? "" : A.winrate >= 55 ? "is-ok" : A.winrate < 45 ? "is-bad" : "is-mid" });
+  tiles.push({ k: "s", l: "Серії", v: `${st.streaks.best} / ${Math.abs(st.streaks.worst)}`, n: "найдовша виграшна / програшна", c: "" });
+  if (A) tiles.push({ k: "h", l: "Чесність", v: A.honesty != null ? `${A.honesty}%` : "—", n: A.live ? `наживо виграно ${A.liveWon}` : "ставок наживо не було", c: A.honesty == null ? "" : A.honesty >= 85 ? "is-ok" : A.honesty < 60 ? "is-bad" : "is-mid" });
+  // ── the chart: money slip by slip, or the ROI by day ──
+  const W = 320, H = 150, P = 8;
+  type Pt = { v: number; at: string; postId?: number; up: boolean };
+  const pts: Pt[] = md === "money"
+    ? [{ v: 0, at: "", up: true }, ...st.money!.points.map((p, i, a) => ({ v: p.balance, at: p.at, postId: p.postId, up: p.balance >= (i ? a[i - 1].balance : 0) }))]
+    : (st.chart.length === 1 ? [{ day: st.chart[0].day, claimed: 0, ours: 0 }, ...st.chart] : st.chart).map((p, i, a) => ({ v: p.ours, at: `${p.day}T12:00:00Z`, up: p.ours >= (i ? a[i - 1].ours : 0) }));
+  const vs = pts.map((p) => p.v), lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), span = hi - lo || 1;
+  const X = (i: number) => P + (i / Math.max(1, pts.length - 1)) * (W - 2 * P), Y = (v: number) => P + (1 - (v - lo) / span) * (H - 2 * P);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" ");
+  const area = `${line} L${X(pts.length - 1).toFixed(1)},${Y(lo).toFixed(1)} L${X(0).toFixed(1)},${Y(lo).toFixed(1)} Z`;
+  const lastV = vs[vs.length - 1];
+  const slipOf = (id?: number) => (id == null ? null : slips?.find((x) => x.postId === id) ?? null);
+  const hp = hov != null ? pts[hov] : null, hs = hp ? slipOf(hp.postId) : null;
+  const xLab = (at: string) => { if (!at) return ""; const d = new Date(at), today = d.toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" }) === new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" }); return md === "money" && today ? `сьогодні ${hhmm(at)}` : d.toLocaleDateString("uk-UA", { day: "numeric", month: "short", timeZone: "Europe/Kyiv" }); };
+  const slipLine = (x: TgSlip) => [x.market ? slipMarket(x) : x.pick, x.odds ? `кф ${odds(x.odds)}` : "", `${nFix(x.stake)} ${CUR[x.currency || ""] || x.currency || ""}`].filter(Boolean).join(" · ");
+  const chart = (hasMoney || hasRoi) && (
+    <div className="v3-tgs-card v3-tgs-chart">
+      <div className="v3-tgs-ch"><b>{md === "money" ? "Гроші, квиток за квитком" : "Окупність, день за днем"}</b>
+        {hasMoney && hasRoi && <div className="v3-tgs-seg" role="radiogroup" aria-label="Що на графіку">{([["money", "Гроші"], ["roi", "Окупність"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={md === k} className={md === k ? "is-on" : ""} onClick={() => { setMode(k); setHov(null); }}>{l}</button>)}</div>}</div>
+      <div className="v3-tgs-plot" onPointerLeave={() => setHov(null)}>
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+          <defs><linearGradient id={`tgsf-${handle}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a6df0" stopOpacity=".2" /><stop offset="1" stopColor="#3a6df0" stopOpacity="0" /></linearGradient></defs>
+          {[0.25, 0.5, 0.75].map((f) => <line key={f} x1={P} x2={W - P} y1={P + f * (H - 2 * P)} y2={P + f * (H - 2 * P)} className="grid" />)}
+          <line x1={P} x2={W - P} y1={Y(0)} y2={Y(0)} className="zero" />
+          <path d={area} fill={`url(#tgsf-${handle})`} />
+          <path d={line} className="ln" />
+        </svg>
+        {pts.map((p, i) => i > 0 && (
+          <button key={i} type="button" className={`v3-tgs-dot ${p.up ? "is-up" : "is-down"}${hov === i ? " is-hov" : ""}`} style={{ left: `${(X(i) / W) * 100}%`, top: `${(Y(p.v) / H) * 100}%` }}
+            aria-label={md === "money" ? `Квиток ${when(p.at)}, баланс ${cash(p.v, cc)}` : `${xLab(p.at)}: ${sgn(p.v)}%`}
+            onPointerEnter={() => setHov(i)} onFocus={() => setHov(i)} onClick={() => { setHov(i); if (md === "money" && p.postId != null) setSlipAt(p.postId); }} />
+        ))}
+        {hp && md === "money" && hs && <div className="v3-tgs-tip" style={{ left: `${Math.min(80, Math.max(20, (X(hov!) / W) * 100))}%`, top: `${(Y(hp.v) / H) * 100}%` }}><b>{hs.team1 && hs.team2 ? `${hs.team1} — ${hs.team2}` : hs.pick || "Квиток"}</b><span>{slipLine(hs)}</span><em className={hs.profit != null ? tone(hs.profit) : ""}>{hs.profit != null ? cash(hs.profit, hs.currency || cc) : "у грі"} · натисніть — квиток</em></div>}
+      </div>
+      <div className="v3-tgs-x"><span>{xLab(pts[1]?.at || pts[0].at)}</span>{md === "money" && <span className="v3-tgs-leg"><i className="is-up" />виграш <i className="is-down" />програш</span>}<span>{xLab(pts[pts.length - 1].at)}</span></div>
+      {md === "money" && (() => { const k = hov ?? pts.length - 1, x = slipOf(pts[k]?.postId); return x && <button type="button" className="v3-tgs-row" onClick={() => setSlipAt(x.postId)}><i className={pts[k].up ? "is-up" : "is-down"} aria-hidden="true" /><span><b>{x.team1 && x.team2 ? `${x.team1} — ${x.team2}` : x.pick || "Квиток"}</b><small>{slipLine(x)}</small></span><strong className={x.profit != null ? tone(x.profit) : ""}>{x.profit != null ? cash(x.profit, x.currency || cc) : "у грі"}</strong><ChevronRight size={16} aria-hidden="true" /></button>; })()}
+      <span className="v3-tgs-sum">{md === "money" ? <>Разом <b className={tone(lastV)}>{cash(lastV, cc)}</b> · {st.money!.points.length} {plural(st.money!.points.length, "розрахований квиток", "розраховані квитки", "розрахованих квитків")}</> : <>За нашим рахунком <b className={tone(lastV)}>{sgn(lastV)} од.</b></>}</span>
+    </div>
+  );
+  // ── money by month ──
+  const months = st.months && st.months.length > 0 && (() => {
+    const ms = st.months, cur = ms[0], others = ms.slice(1, 4), other = others.find((m) => m.month === cmpM) || others[0] || null;
+    const useMoney = ms.some((m) => m.money != null);
+    const val = (m: typeof cur) => (useMoney ? m.money : m.roi);
+    const mName = (mm: string, long = false) => { const t = new Date(`${mm}-15T12:00:00Z`).toLocaleDateString("uk-UA", { month: long ? "long" : "short", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+    const cols = [...ms.slice(0, 4)].reverse(), mx = Math.max(1, ...cols.map((m) => Math.abs(val(m) ?? 0)));
+    const fmt = (v: number | null) => (v == null ? "—" : useMoney ? `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v))}` : `${sgn(v)}%`);
+    const line2 = (m: typeof cur) => `${mName(m.month, true)} · ${m.won + m.lost ? `${m.won}–${m.lost}` : "без прогнозів"}${m.roi != null ? ` · ROI ${sgn(m.roi)}%` : ""}`;
+    const dv = !other ? null : useMoney ? (cur.money != null && other.money != null ? Math.round((cur.money - other.money) * 100) / 100 : null) : cur.roi != null && other.roi != null ? cur.roi - other.roi : null;
+    const dr = other && cur.roi != null && other.roi != null ? cur.roi - other.roi : null;
+    return (
+      <div className="v3-tgs-card v3-tgs-months">
+        <div className="v3-tgs-ch"><b>{useMoney ? `Гроші по місяцях, ${CU}` : "Окупність по місяцях"}</b>
+          {others.length > 0 && <div className="v3-tgs-seg" role="radiogroup" aria-label="Порівняти з місяцем">{others.map((m) => <button key={m.month} type="button" role="radio" aria-checked={other?.month === m.month} className={other?.month === m.month ? "is-on" : ""} onClick={() => setCmpM(m.month)}>{mName(m.month)}</button>)}</div>}</div>
+        <div className="v3-tgs-bars">{cols.map((m) => { const v = val(m) ?? 0, h = Math.max(4, (Math.abs(v) / mx) * 100), isCur = m.month === cur.month, isCmp = m.month === other?.month; return (
+          <div key={m.month} className={`v3-tgs-bar${isCur ? " is-cur" : ""}${isCmp ? " is-cmp" : ""}`}>
+            <div className="v3-tgs-bpos">{v > 0 && <><small>{fmt(v)}</small><i className="is-up" style={{ height: `${h}%` }} /></>}</div>
+            <div className="v3-tgs-bneg">{v < 0 && <><i className="is-down" style={{ height: `${h}%` }} /><small>{fmt(v)}</small></>}{v === 0 && <small className="is-zero">{val(m) == null ? "—" : "0"}</small>}</div>
+            <span>{mName(m.month)}</span>
+          </div>
+        ); })}</div>
+        <div className="v3-tgs-mcap"><span>{line2(cur)}</span>{other && <span>{line2(other)}</span>}</div>
+        {other && dv != null && <p className={`v3-tgs-diff ${dv > 0 ? "is-ok" : dv < 0 ? "is-bad" : ""}`}>{dv === 0 ? `${mName(cur.month, true)} — як ${mName(other.month, true).toLowerCase()}` : <>{dv > 0 ? "↑" : "↓"} {mName(cur.month, true)} {dv > 0 ? "краще" : "гірше"} за {mName(other.month, true).toLowerCase()} на {useMoney ? `${nFix(Math.abs(dv))} ${CU}` : `${Math.abs(dv)} п.п.`}{useMoney && dr != null ? ` · ROI ${sgn(dr)} п.п.` : ""}</>}</p>}
+      </div>
+    );
+  })();
+  const chase = st.chase && (() => { const c = st.chase, f = (v: number) => `${v.toLocaleString("uk-UA", { maximumFractionDigits: 0 })} ${CU}`; return (
+    <div className={`v3-tgs-card v3-tgs-chase${c.chasing ? " is-bad" : ""}`}><b>{c.chasing ? `Підіймає ставку після програшу: +${c.rise}%` : c.rise > 0 ? `Після програшу ставить трохи більше: +${c.rise}%` : "Після програшу ставку не підіймає"}</b>
+      <span>Після програшу в середньому {f(c.afterLoss)} ({c.nLoss}), після виграшу {f(c.afterWin)} ({c.nWin})</span></div>
+  ); })();
+  const rows = (title: string, list: TgStats["byGame"]) => list.length > 0 && <div className="v3-tgs-card v3-tgs-wr"><b className="v3-tgs-h">{title}</b>{list.map((r) => (
+    <div key={r.name} className="v3-tgs-wrr"><span><b>{r.name}</b><small>{r.won}–{r.lost}{r.roi != null ? ` · ROI ${sgn(r.roi)}%` : ""}</small></span><i aria-hidden="true"><em style={{ width: `${r.winrate}%` }} className={r.winrate >= 55 ? "is-ok" : r.winrate < 45 ? "is-bad" : "is-mid"} /></i><strong>{r.winrate}%</strong></div>
   ))}</div>;
   return (
-    <div className="v3-tg-stats">
-      {st.months && st.months.length > 0 && (() => {
-        const ms = st.months, cur = ms[0], others = ms.slice(1), other = others.find((m) => m.month === cmpM) || others[0] || null;
-        const cc = st.money?.currency || "", CU = CUR[cc] || cc;
-        const mName = (m: string, long = false) => { const t = new Date(`${m}-15T12:00:00Z`).toLocaleDateString("uk-UA", { month: long ? "long" : "short", year: m.slice(0, 4) === cur.month.slice(0, 4) ? undefined : "numeric", timeZone: "UTC" }); return t.charAt(0).toUpperCase() + t.slice(1); };
-        const useMoney = cur.money != null || (other?.money != null);
-        const head = (m: typeof cur) => useMoney ? (m.money == null ? "—" : `${m.money > 0 ? "+" : m.money < 0 ? "−" : ""}${Math.abs(m.money).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${CU}`) : m.roi == null ? "—" : `${sgn(m.roi)}%`;
-        const tone2 = (m: typeof cur) => { const v = useMoney ? m.money : m.roi; return v == null ? "" : v > 0 ? "is-ok" : v < 0 ? "is-bad" : ""; };
-        const sub = (m: typeof cur) => [m.won + m.lost ? `${m.won}–${m.lost}` : "прогнозів немає", useMoney ? (m.roi != null ? `ROI ${sgn(m.roi)}%` : "") : m.winrate != null ? `вінрейт ${m.winrate}%` : ""].filter(Boolean).join(" · ");
-        const tile = (m: typeof cur, label: string) => <div className={`v3-tg-mct ${tone2(m)}`}><small>{label}</small><b>{head(m)}</b><em>{sub(m)}</em></div>;
-        const dv = !other ? null : useMoney ? (cur.money != null && other.money != null ? Math.round((cur.money - other.money) * 100) / 100 : null) : cur.roi != null && other.roi != null ? cur.roi - other.roi : null;
-        return (
-          <div className="v3-tg-mcmp">
-            <span className="v3-tg-sth">Порівняння місяців</span>
-            <div className="v3-tg-mcmp2">{tile(cur, `${mName(cur.month, true)} · зараз`)}{other ? tile(other, mName(other.month, true)) : <div className="v3-tg-mct is-none"><small>Інший місяць</small><em>Даних за попередні місяці ще немає</em></div>}</div>
-            {other && dv != null && <p className={`v3-tg-mcmpd ${dv > 0 ? "is-ok" : dv < 0 ? "is-bad" : ""}`}>{dv === 0 ? `Як у ${mName(other.month, true).toLowerCase()}` : `${mName(cur.month, true)} ${dv > 0 ? "краще" : "гірше"} на ${useMoney ? `${Math.abs(dv).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${CU}` : `${Math.abs(dv)} п.п. ROI`}`}</p>}
-            {others.length > 1 && <div className="v3-tg-mchips" role="group" aria-label="Порівняти з місяцем">{others.map((m) => <button key={m.month} type="button" className={other?.month === m.month ? "is-on" : ""} aria-pressed={other?.month === m.month} onClick={() => setCmpM(m.month)}>{mName(m.month)}</button>)}</div>}
-          </div>
-        );
-      })()}
-      <div className="v3-tg-side">
-      {(st.streaks.best > 0 || st.streaks.worst < 0) && <div className="v3-tg-streaks">
-        <div><small>Найдовша виграшна</small><b className="is-ok">{st.streaks.best}</b></div>
-        <div><small>Найдовша програшна</small><b className="is-bad">{Math.abs(st.streaks.worst)}</b></div>
-      </div>}
-      {st.chase && (() => { const c = st.chase, cur = st.money?.currency || "", f = (v: number) => `${v.toLocaleString("uk-UA", { maximumFractionDigits: 0 })} ${CUR[cur] || cur}`; return (
-        <div className={`v3-tg-chase${c.chasing ? " is-bad" : ""}`}><span><small>Відіграш після програшу</small><b>{c.chasing ? `Так, ставка +${c.rise}%` : c.rise > 0 ? `Ні, +${c.rise}%` : `Ні, ${c.rise}%`}</b></span>
-          <em>Після програшу в середньому {f(c.afterLoss)} ({c.nLoss}), після виграшу {f(c.afterWin)} ({c.nWin})</em></div>
-      ); })()}
-      </div>
-      {st.chart.length > 0 && <div className="v3-tg-chartbox">
-        <div className="v3-tg-chh"><span><small>Окупність каналу</small>{(() => { const n = st.byGame.reduce((x, g) => x + g.won + g.lost, 0), roi = n ? Math.round(last.ours / n) : 0; return <><b className={roi >= 0 ? "is-ok" : "is-bad"}>{sgn(roi)}%</b><em>{roi >= 0 ? `Хто ставив за каналом, заробив ${roi} з кожних 100` : `Хто ставив за каналом, втратив ${-roi} з кожних 100`}</em></>; })()}</span>
-          <span className="v3-tg-legend">{!same && <i className="claimed">За каналом {sgn(last.claimed)}</i>}<i className="ours">{same ? "Канал і наш рахунок збігаються" : "За нашим рахунком"}</i></span></div>
-        <svg viewBox={`0 0 ${W} ${H}`} className="v3-tg-chart" role="img" aria-label={`Прибуток за нашим рахунком ${sgn(last.ours)}${same ? "" : `, за каналом ${sgn(last.claimed)}`}`}>
-          <defs><linearGradient id="v3tgfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#2f7bff" stopOpacity=".22" /><stop offset="1" stopColor="#2f7bff" stopOpacity="0" /></linearGradient></defs>
-          <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} className="zero" />
-          <path d={area} fill="url(#v3tgfill)" />
-          {!same && <path d={line("claimed")} className="claimed" />}
-          <path d={line("ours")} className="ours" />
-          <circle cx={x(pts.length - 1)} cy={y(last.ours)} r="4" className="dot" />
-        </svg>
-        <div className="v3-tg-chx"><span>{day(st.chart[0].day)}</span><span>{day(st.chart[st.chart.length - 1].day)}</span></div>
-      </div>}
-      {st.money && st.money.points.length > 0 && (() => { const mp: { at: string; balance: number; postId?: number }[] = [{ at: "", balance: 0 }, ...st.money.points], cur = st.money.currency, vals = mp.map((p) => p.balance), mlo = Math.min(0, ...vals), mhi = Math.max(0, ...vals), ms = mhi - mlo || 1;
-        const mx = (i: number) => P + (i / Math.max(1, mp.length - 1)) * (W - 2 * P), my = (v: number) => P + (1 - (v - mlo) / ms) * (H - 2 * P), lastB = vals[vals.length - 1];
-        const ml = mp.map((p, i) => `${i ? "L" : "M"}${mx(i).toFixed(1)},${my(p.balance).toFixed(1)}`).join(" ");
-        return <div className="v3-tg-chartbox">
-          <div className="v3-tg-chh"><span><small>Гроші каналу, квиток за квитком</small><b className={lastB >= 0 ? "is-ok" : "is-bad"}>{cash(lastB, cur)}</b><em>{st.money.points.length} {plural(st.money.points.length, "розрахований квиток", "розраховані квитки", "розрахованих квитків")}</em></span></div>
-          <svg viewBox={`0 0 ${W} ${H}`} className="v3-tg-chart is-money" role="img" aria-label={`Баланс каналу ${cash(lastB, cur)}`}>
-            <line x1={P} x2={W - P} y1={my(0)} y2={my(0)} className="zero" />
-            <path d={ml} className="ours" />
-            {mp.map((p, i) => i > 0 && <g key={i} className="v3-tg-pt" role="button" tabIndex={0} aria-label={`Квиток ${when(p.at)}`} onClick={() => openSlip(p.postId)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSlip(p.postId); } }}><circle cx={mx(i)} cy={my(p.balance)} r="13" className="hit" /><circle cx={mx(i)} cy={my(p.balance)} r="3" className={p.balance >= mp[i - 1].balance ? "up" : "down"} /></g>)}
-          </svg>
-          <div className="v3-tg-chx"><span>{when(st.money.points[0].at)}</span><span>{when(st.money.points[st.money.points.length - 1].at)}</span></div>
-        </div>; })()}
-      {rows("Вінрейт за грою", st.byGame)}
-      {rows("Вінрейт за ставкою", st.byMarket)}
-      {st.summaries.length > 0 && <div className="v3-tg-claims"><span className="v3-tg-sth">Підсумки каналу і наші дані</span>
-        {st.summaries.map((s) => <p key={s.at}>{when(s.at)}{s.period ? ` · ${s.period}` : ""}: канал <b>{s.claimed.won ?? "?"}/{s.claimed.total ?? "?"}</b> · у нас <b className={s.claimed.won != null && s.ours.total && s.claimed.won > s.ours.won ? "is-bad" : ""}>{s.ours.won}/{s.ours.total}</b></p>)}
+    <div className="v3-tgs">
+      <div className="v3-tgs-tiles">{tiles.map((t) => <div key={t.k} className={`v3-tgs-tile is-${t.k}`}><span>{t.l}</span><b className={t.c}>{t.v}</b><small>{t.n}</small></div>)}</div>
+      <div className="v3-tgs-main">{chart}{(months || chase) && <div className="v3-tgs-side">{months}{chase}</div>}</div>
+      {(st.byGame.length > 0 || st.byMarket.length > 0) && <div className="v3-tgs-two">{rows("Вінрейт за грою", st.byGame)}{rows("Вінрейт за ставкою", st.byMarket)}</div>}
+      {st.summaries.length > 0 && <div className="v3-tgs-card v3-tg-claims"><b className="v3-tgs-h">Підсумки каналу і наші дані</b>
+        {st.summaries.map((x) => <p key={x.at}>{when(x.at)}{x.period ? ` · ${x.period}` : ""}: канал <b>{x.claimed.won ?? "?"}/{x.claimed.total ?? "?"}</b> · у нас <b className={x.claimed.won != null && x.ours.total && x.claimed.won > x.ours.won ? "is-bad" : ""}>{x.ours.won}/{x.ours.total}</b></p>)}
       </div>}
       <Dialog open={slipAt != null} onOpenChange={(o) => { if (!o) setSlipAt(null); }}>
         <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet">
