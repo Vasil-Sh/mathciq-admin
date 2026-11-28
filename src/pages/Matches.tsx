@@ -1272,8 +1272,8 @@ export default function Matches() {
           : m.status === "done" || m.status === "off" || m.status === "moved" ? <>{wTag(m)}<small>{m.time}</small></> : <><b>{m.time}</b><small>{wIn(m)}</small></>}</span>
         <span className="v3-mxw-mid">
           <span className="v3-mxw-th">{wTour(m)}{wGame(m.game)}</span>
-          <span className="v3-mxw-team"><Logo src={m.logo1} name={m.t1} size={20} /><span className="v3-mxw-tn">{m.t1}</span>{sc && <b className={m.status === "live" && (m.s1 ?? 0) > (m.s2 ?? 0) ? "is-lead" : ""}>{m.s1}</b>}</span>
-          <span className="v3-mxw-team"><Logo src={m.logo2} name={m.t2} size={20} /><span className="v3-mxw-tn">{m.t2}</span>{sc && <b className={m.status === "live" && (m.s2 ?? 0) > (m.s1 ?? 0) ? "is-lead" : ""}>{m.s2}</b>}</span>
+          <span className="v3-mxw-team"><Logo src={m.logo1} name={m.t1} size={20} /><span className="v3-mxw-tn">{m.t1}</span>{m.c1 != null && <em className={`v3-mxw-rk${m.c2 != null && m.c1 < m.c2 ? " is-fav" : ""}`}>{oddsMove(m.c1, null).now}</em>}{sc && <b className={m.status === "live" && (m.s1 ?? 0) > (m.s2 ?? 0) ? "is-lead" : ""}>{m.s1}</b>}</span>
+          <span className="v3-mxw-team"><Logo src={m.logo2} name={m.t2} size={20} /><span className="v3-mxw-tn">{m.t2}</span>{m.c2 != null && <em className={`v3-mxw-rk${m.c1 != null && m.c2 < m.c1 ? " is-fav" : ""}`}>{oddsMove(m.c2, null).now}</em>}{sc && <b className={m.status === "live" && (m.s2 ?? 0) > (m.s1 ?? 0) ? "is-lead" : ""}>{m.s2}</b>}</span>
         </span>
         <span className="v3-mxw-side">{bs.length ? <b>{bs.length} {plural(bs.length, "ставка", "ставки", "ставок")} · {wMoney(bs)}</b> : <small>без ставок</small>}{ov && <span className="v3-uwt is-violet">Змінено вручну</span>}<small>{m.source}{updatedAt ? ` · ${updatedAt}` : ""}</small></span>
       </button>
@@ -1287,6 +1287,7 @@ export default function Matches() {
         <small className="v3-mxw-ctour"><TourIcon src={m.tourLogo} /><span>{[m.tournament || GAME_LABEL[m.game], m.bo].filter(Boolean).join(" · ")}</span></small>
         <span className={`v3-mxw-cm${dim ? " is-dim" : ""}`}><Logo src={m.logo1} name={m.t1} size={36} /><b aria-label={sc ? `Рахунок ${m.s1}:${m.s2}` : "Рахунку ще немає"}>{sc ? `${m.s1} : ${m.s2}` : "– : –"}</b><Logo src={m.logo2} name={m.t2} size={36} /></span>
         <span className={`v3-mxw-cn${dim ? " is-dim" : ""}`}><strong>{m.t1}</strong><strong>{m.t2}</strong></span>
+        {m.c1 != null && m.c2 != null && <span className="v3-mxw-cko" aria-label={`Коефіцієнти ${oddsMove(m.c1, null).now} і ${oddsMove(m.c2, null).now}`}><b className={m.c1 < m.c2 ? "is-fav" : ""}>{oddsMove(m.c1, null).now}</b><small>кф</small><b className={m.c2 < m.c1 ? "is-fav" : ""}>{oddsMove(m.c2, null).now}</b></span>}
         {(bs.length > 0 || ovOf(m)) && <span className="v3-mxw-cchips">{bs.length > 0 && <span className="v3-mxw-cbets"><CircleDollarSign size={13} aria-hidden="true" />{bs.length} · {wMoney(bs)}</span>}{ovOf(m) && <span className="v3-uwt is-violet">Змінено</span>}</span>}
       </button>
     );
@@ -1304,6 +1305,9 @@ export default function Matches() {
         {ov && <div className="v3-adw-warn"><AlertTriangle size={14} aria-hidden="true" />Змінено вручну · @{ov.decidedBy}. Дані парсера її не перезапишуть.</div>}
         <dl className="v3-adw-dl">
           <div><dt>Початок</dt><dd>{m.day === today ? "сьогодні" : dayShort(m.day)} {m.time} · Київ</dd></div>
+          {m.c1 != null && m.c2 != null && <div><dt>Коефіцієнти</dt><dd className="v3-mxw-odds">{([[m.c1, m.o1, m.t1], [m.c2, m.o2, m.t2]] as const).map(([c, o, t], k) => { const mv = oddsMove(c, o); return <span key={k} aria-label={`${t}: ${mv.now}${mv.from ? `, на відкритті ${mv.from}` : ""}`}><small>{t}</small><b>{mv.now}</b>{mv.dir && <i className={`is-${mv.dir}`}>{mv.dir === "down" ? "↓" : "↑"} з {mv.from}</i>}</span>; })}</dd></div>}
+          {m.x1 != null && m.x2 != null && <div><dt>Закриття</dt><dd>{oddsMove(m.x1, null).now} · {oddsMove(m.x2, null).now} <small className="v3-mxw-ksub">остання ціна перед стартом</small></dd></div>}
+          {(m.b1 && m.c1 != null && m.b1.c > m.c1) || (m.b2 && m.c2 != null && m.b2.c > m.c2) ? <div><dt>Найкращий</dt><dd>{[m.b1, m.b2].map((b, k) => b ? <span key={k} className="v3-mxw-best">{oddsMove(b.c, null).now} <small>{b.book}</small></span> : null)}</dd></div> : null}
           <div><dt>Джерело</dt><dd>{m.link ? <a href={m.link} target="_blank" rel="noreferrer">{m.source}</a> : m.source}{updatedAt ? ` · оновлено ${updatedAt}` : ""}</dd></div>
         </dl>
         <div className="v3-mxw-bh"><b>Ставки користувачів · {bets ? bs.length : "…"}</b><small>{bs.length ? wMoney(bs) : ""}</small></div>

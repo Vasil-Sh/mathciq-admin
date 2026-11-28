@@ -1793,3 +1793,21 @@
 @media (max-width: 767px) { .v3-tgw-lbh { display: block; } }
 @media (min-width: 768px) { .v3-tgw-fix .v3-mxp-acts > button { min-width: 0; padding: 0 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
 @media (min-width: 768px) { body:has(.v3-adw) .v3-bed-prev .v3-bed-alert.is-warn { background: #fff3dc; border: 1px solid #f3d9a6; color: #6b4a00; } body:has(.v3-adw) .v3-bed-prev .v3-bed-alert.is-warn svg { color: #b46a00; } }
+@media (min-width: 768px) {
+  .v3-mxw-odds { display: flex; flex-wrap: wrap; gap: 6px; }
+  .v3-mxw-odds > span { display: inline-flex; align-items: baseline; gap: 5px; padding: 4px 8px; border-radius: 8px; background: #f3f5f8; }
+  .v3-mxw-odds small { color: #6b7384; font-size: 11px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v3-mxw-odds b { font-variant-numeric: tabular-nums; }
+  .v3-mxw-odds i { font-size: 11px; font-style: normal; font-weight: 600; }
+  .v3-mxw-odds i.is-down { color: #1f8a4c; }
+  .v3-mxw-odds i.is-up { color: #d23b2f; }
+  .v3-mxw-ksub { color: #6b7384; font-size: 11px; }
+  .v3-mxw-best { margin-right: 8px; font-weight: 700; color: #1f8a4c; }
+  .v3-mxw-best small { color: #6b7384; font-weight: 500; }
+  .v3-mxw-cko { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: -2px; }
+  .v3-mxw-cko b { padding: 2px 8px; border-radius: 7px; background: #fff; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .v3-mxw-cko b.is-fav { background: #e6edff; color: #2f5fd8; }
+  .v3-mxw-cko small { color: #9aa1ad; font-size: 10.5px; }
+  .v3-mxw-rk { flex-shrink: 0; padding: 1px 6px; border-radius: 6px; background: #eef0f4; color: #3c4350; font-size: 11px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .v3-mxw-rk.is-fav { background: #e6edff; color: #2f5fd8; }
+}
