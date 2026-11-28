@@ -19,14 +19,16 @@ export interface TgChannel {
   /** A running re-read / first read of a new channel: posts to read and read so far. */
   progress?: { total: number; done: number; kind: "reread" | "add" | "collect" | "archive" } | null;
   /** Real money from the bet slips, per currency (won → paid − staked, lost → −staked). */
-  money?: { currency: string; profit: number; staked: number; bets: number; won?: number; lost?: number; wins?: number; losses?: number; open?: number; openBets?: number; profitUsd?: number | null; stakedUsd?: number | null; roi?: number | null }[];
+  money?: { currency: string; profit: number; staked: number; bets: number; won?: number; lost?: number; wins?: number; losses?: number; open?: number; openBets?: number; profitUsd?: number | null; stakedUsd?: number | null; roi?: number | null; moneyWinrate?: number | null; biggest?: number | null }[];
+  /** A high winrate (55%+) while the money is in the red — a few big stakes lost. */
+  moneyWarn?: { winrate: number; profitUsd: number; currency?: string; profit?: number; biggest?: number | null; moneyWinrate?: number | null } | null;
   /** The 7 days of `days` by kind (the day sheet). */
   daysDetail?: { tips: number; unknown: number; info: number; repeats: number }[];
   /** All time: posts by kind, tips settled at 100 on the odds (profit in those units). */
   all?: { posts: number; tips: number; unknown: number; other: number; repeats: number; won: number; lost: number; pending: number; recognized: number | null; winrate: number | null; profit: number | null; roi: number | null; firstAt: string | null;
     ours?: { won: number; lost: number; roi: number | null; onlyOurs: number }; confirmed?: number; mismatches?: number; honesty?: number | null;
     live?: number; liveWon?: number; liveLost?: number; deleted?: number; edited?: number; deletedLost?: number; oddsHigh?: number;
-    week?: { won: number; lost: number; roi: number | null } };
+    week?: { won: number; lost: number; roi: number | null; moneyRoi?: number | null } };
 }
 export interface TgList {
   channels: TgChannel[]; invites: { name: string; link: string; who: string[] }[]; days: string[];
@@ -34,7 +36,7 @@ export interface TgList {
   /** How posts are read: the AI model (GEMINI_API_KEY on the server) or OCR, and how it went since the server started. */
   alerts?: { unknown: number; mismatches: number };
   /** The best channel of the last 7 days (ROI, ≥ 3 settled tips). */
-  best?: { handle: string; title: string | null; roi: number; won: number; lost: number } | null;
+  best?: { handle: string; title: string | null; roi: number; moneyRoi?: number | null; won: number; lost: number } | null;
   reader?: { ai: boolean; model: string | null; quota?: { used: number; limit: number; day: string; byModel: Record<string, number> };
     readers?: { id: string; label: string; model: string; hasKey: boolean; keyName: string; today: number; limit?: number | null; limitGuess?: boolean; ok: number; failed: number; restUntil: string | null; lastError: string | null; read30?: number; wrong30?: number; accuracy?: number | null }[];
     /** Requests not spent since the server started: by rules, a channel's template, a slip read before, posts read in one request. */
@@ -94,7 +96,9 @@ export const resolveTgPost = (handle: string, postId: number, who: "channel" | "
 export const archiveTgChannel = (handle: string, pages = 5) => api.post<{ ok: true; pages: number }>(`/admin/tg-sources/${encodeURIComponent(handle)}/archive`, { pages });
 export interface TgStats {
   /** The channel's money slip by slip in its main currency: the balance after each settled slip. */
-  money?: { currency: string; points: { postId?: number; at: string; balance: number }[] } | null;
+  money?: { currency: string; points: { postId?: number; at: string; balance: number; big?: boolean }[] } | null;
+  /** Stakes: the usual (median), the big ones (5×+), the biggest, the worst loss, the money winrate, and the winrate-vs-money warning. */
+  risk?: { usual: number | null; total: number; big: { postId: number; stake: number; result: string; profit: number }[]; biggest: { postId: number; stake: number; result: string; profit: number }; worst: { postId: number; stake: number; result: string; profit: number } | null; moneyWinrate: number | null; warn: boolean } | null;
   chart: { day: string; claimed: number; ours: number }[];
   byGame: { name: string; won: number; lost: number; winrate: number; roi: number | null }[];
   byMarket: { name: string; won: number; lost: number; winrate: number; roi: number | null }[];

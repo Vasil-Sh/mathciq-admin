@@ -132,10 +132,26 @@ const slipMarket = (x: TgSlip) => {
 };
 
 /** «Рейтинг каналів»: every channel in one table — payoff, win rate, honesty, money (≈ $), tips; a header sorts. */
+/** The money's ROI over all the channel's slips (in $), when it has 3+ settled slips with sums — else null. */
+const moneyRoiOf = (c: TgChannel): number | null => {
+  const ms = c.money || [], n = ms.reduce((x, m) => x + m.bets, 0), st = ms.reduce((x, m) => x + (m.stakedUsd ?? 0), 0);
+  return n >= 3 && st > 0 ? Math.round((ms.reduce((x, m) => x + (m.profitUsd ?? 0), 0) / st) * 100) : null;
+};
+
+/** «Вінрейт 91%, але в грошах −1 800 $»: many tips won, a few big stakes took the money. */
+function MoneyWarn({ winrate, profit, currency, biggest }: { winrate: number; profit: number; currency: string; biggest?: { stake: number; profit: number } | null }) {
+  return (
+    <div className="v3-tg-mwarn" role="note">
+      <b>Вінрейт {winrate}%, але в грошах {cash(profit, currency)}</b>
+      <span>{biggest && biggest.profit < 0 ? `Одна ставка ${biggest.stake.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${CUR[currency] || currency} забрала ${Math.abs(profit) < Math.abs(biggest.profit) ? "весь прибуток" : "більшу частину"} — дивіться на гроші, а не лише на кількість виграшів` : "Програші були на більші суми, ніж виграші — дивіться на гроші, а не лише на кількість виграшів"}</span>
+    </div>
+  );
+}
+
 function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; channels: TgChannel[]; onPick: (h: string) => void }) {
   type K = "roi" | "win" | "honest" | "money" | "tips";
   const [k, setK] = useState<K>("roi");
-  const val = (c: TgChannel, key: K): number | null => key === "roi" ? (c.all?.ours?.roi ?? c.all?.roi ?? null) : key === "win" ? (c.all?.winrate ?? null) : key === "honest" ? (c.all?.honesty ?? null)
+  const val = (c: TgChannel, key: K): number | null => key === "roi" ? (moneyRoiOf(c) ?? c.all?.ours?.roi ?? c.all?.roi ?? null) : key === "win" ? (c.all?.winrate ?? null) : key === "honest" ? (c.all?.honesty ?? null)
     : key === "money" ? (c.money?.length ? c.money.reduce((x, m) => x + (m.profitUsd ?? 0), 0) : null) : (c.all?.tips ?? c.tips7d);
   const rows = [...channels].sort((a, b) => (val(b, k) ?? -1e12) - (val(a, k) ?? -1e12));
   const H: [K, string][] = [["roi", "Окупн."], ["win", "Вінрейт"], ["honest", "Чесн."], ["money", "Гроші ≈$"], ["tips", "Прогн."]];
@@ -149,7 +165,7 @@ function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; on
           {rows.map((c, i) => { const roi = val(c, "roi"), mon = val(c, "money"); return (
             <button key={c.handle} type="button" role="row" className="v3-tg-rankr" onClick={() => onPick(c.handle)}>
               <span className="n"><i>{i + 1}</i><span className="nn"><b>{c.title || at(c.handle)}</b>{(c.skill?.best || c.skill?.copies) && <small>{c.skill?.copies ? `копіює @${c.skill.copies.from}` : `сильний ${c.skill!.best!.kind}`}</small>}</span></span>
-              <span className={tone(roi)}>{pct(roi)}</span>
+              <span className={tone(roi)}>{pct(roi)}{moneyRoiOf(c) != null && <small className="v3-tg-rankm" title="За грошима квитків">$</small>}</span>
               <span>{c.all?.winrate != null ? `${c.all.winrate}%` : "—"}</span>
               <span>{c.all?.honesty != null ? `${c.all.honesty}%` : "—"}</span>
               <span className={tone(mon)}>{mon == null ? "—" : `${mon > 0 ? "+" : mon < 0 ? "−" : ""}$${Math.round(Math.abs(mon)).toLocaleString("uk-UA")}`}</span>
@@ -157,7 +173,7 @@ function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; on
             </button>
           ); })}
         </div>
-        <p className="v3-tg-note">«Гроші ≈$» — прибуток за квитками каналу, переведений у долари за курсом дня (USDT = $).</p>
+        <p className="v3-tg-note">«Окупн.» зі знаком $ — за грошима квитків (великі ставки важать більше), без знака — 1 одиниця на прогноз. «Гроші ≈$» — прибуток за квитками каналу, переведений у долари за курсом дня (USDT = $).</p>
         <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={() => onOpenChange(false)}>Закрити</button></div>
       </DialogContent>
     </Dialog>
@@ -473,6 +489,7 @@ export default function Telegram() {
               <div><span>Вінрейт</span><b>{ch.all?.winrate != null ? `${ch.all.winrate}%` : "—"}{ch.all && ch.all.won + ch.all.lost ? <small> · {ch.all.won}–{ch.all.lost}</small> : null}</b></div>
               <div><span>Окупність</span><b className={tone(ch.all?.roi)}>{pct(ch.all?.roi)}</b></div>
             </div>
+            {ch.moneyWarn && ch.moneyWarn.currency && ch.moneyWarn.profit != null && <MoneyWarn winrate={ch.moneyWarn.winrate} profit={ch.moneyWarn.profit} currency={ch.moneyWarn.currency} />}
             {ch.all && (ch.all.ours?.won || ch.all.ours?.lost || ch.all.mismatches || ch.all.live || ch.all.deleted || ch.all.oddsHigh) ? <div className="v3-tg-honest">
               <span>Наша перевірка</span>
               <div className="v3-tg-kv">
@@ -516,7 +533,7 @@ export default function Telegram() {
     const kpis = [
       { k: "p", l: "Постів за 24 год", v: t ? String(t.posts24h) : "…", n: t ? `прогнозів ${t.tips24h}` : "" },
       { k: "r", l: "Розпізнано", v: t?.recognized != null ? `${t.recognized}%` : t ? "—" : "…", n: t ? ((t.queue ?? t.unknown7d) ? `${t.queue ?? t.unknown7d} ${plural(t.queue ?? t.unknown7d, "чекає", "чекають", "чекають")} розбору` : "черга порожня") : "" },
-      { k: "b", l: data?.best ? `Канал тижня · ${data.best.title || `@${data.best.handle}`}` : "Канал тижня", v: data?.best ? pct(data.best.roi) : data ? "—" : "…", n: data?.best ? `${data.best.won}–${data.best.lost} за 7 днів${bestCh?.all?.honesty != null ? ` · чесність ${bestCh.all.honesty}%` : ""}` : "мало розрахованих прогнозів", c: data?.best ? tone(data.best.roi) : "", go: data?.best ? () => void openCh(data.best!.handle) : undefined },
+      { k: "b", l: data?.best ? `Канал тижня · ${data.best.title || `@${data.best.handle}`}` : "Канал тижня", v: data?.best ? pct(data.best.moneyRoi ?? data.best.roi) : data ? "—" : "…", n: data?.best ? `${data.best.won}–${data.best.lost} за 7 днів${bestCh?.all?.honesty != null ? ` · чесність ${bestCh.all.honesty}%` : ""}` : "мало розрахованих прогнозів", c: data?.best ? tone(data.best.moneyRoi ?? data.best.roi) : "", go: data?.best ? () => void openCh(data.best!.handle) : undefined },
       { k: "a", l: "Точність читачів", v: acc?.percent != null ? `${acc.percent}%` : data ? "—" : "…", n: acc ? `${acc.posts} ${plural(acc.posts, "пост", "пости", "постів")} за 7 днів · виправлено ${acc.wrong}` : "", c: acc?.percent == null ? "" : acc.percent >= 90 ? "is-ok" : acc.percent < 70 ? "is-bad" : "" },
     ];
     const bars = (c: TgChannel) => { const mx = Math.max(1, ...c.days); return <span className="v3-tgw-bars" aria-label={`7 днів: ${c.days.reduce((a, b) => a + b, 0)} постів`}>{c.days.map((d, k) => <i key={k} className={`${k === 6 ? "is-today" : ""}${d ? "" : " is-zero"}`} style={{ height: `${d ? Math.max(18, Math.round((d / mx) * 100)) : 10}%` }} />)}</span>; };
@@ -702,7 +719,7 @@ export default function Telegram() {
           <button type="button" className="v3-tg-best" onClick={() => void openCh(b.handle)}>
             <span className="v3-tg-bestic" aria-hidden="true"><Trophy size={20} /></span>
             <span className="v3-tg-bestt"><small>Канал тижня</small><strong>{b.title || `@${b.handle}`}</strong><em>{b.won}–{b.lost} за 7 днів{ch?.all?.honesty != null ? ` · чесність ${ch.all.honesty}%` : ""}</em></span>
-            <span className="v3-tg-bestr"><b className={b.roi >= 0 ? "is-ok" : "is-bad"}>{pct(b.roi)}</b><small>ROI</small></span>
+            <span className="v3-tg-bestr"><b className={(b.moneyRoi ?? b.roi) >= 0 ? "is-ok" : "is-bad"}>{pct(b.moneyRoi ?? b.roi)}</b><small>{b.moneyRoi != null ? "ROI грошей" : "ROI"}</small></span>
           </button>
         ); })()}
         {data && <RankSheet open={rankOpen} onOpenChange={setRankOpen} channels={data.channels} onPick={(h) => { setRankOpen(false); void openCh(h); }} />}
@@ -899,16 +916,16 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
   // ── tiles ──
   const roiAll = A?.ours?.roi ?? A?.roi ?? null;
   const tiles: { k: string; l: string; v: string; n: string; c: string }[] = [];
-  if (m0) tiles.push({ k: "m", l: "Гроші за квитками", v: cash(m0.profit, m0.currency), n: `${m0.bets} ${plural(m0.bets, "квиток", "квитки", "квитків")}${m0.roi != null ? ` · ROI грошей ${pct(Math.round(m0.roi))}` : ""}`, c: tone(m0.profit) });
+  if (m0) tiles.push({ k: "m", l: "Гроші за квитками", v: cash(m0.profit, m0.currency), n: `${m0.bets} ${plural(m0.bets, "квиток", "квитки", "квитків")}${m0.roi != null ? ` · ROI грошей ${pct(Math.round(m0.roi))}` : ""}${(st.risk?.moneyWinrate ?? m0.moneyWinrate) != null ? ` · вінрейт у грошах ${st.risk?.moneyWinrate ?? m0.moneyWinrate}%` : ""}`, c: tone(m0.profit) });
   tiles.push({ k: "r", l: "Окупність", v: pct(roiAll), n: "на 1 одиницю ставки", c: tone(roiAll) });
   if (A) tiles.push({ k: "w", l: "Вінрейт", v: A.winrate != null ? `${A.winrate}%` : "—", n: `${A.won}–${A.lost}${A.pending ? ` · очікують ${A.pending}` : ""}`, c: A.winrate == null ? "" : A.winrate >= 55 ? "is-ok" : A.winrate < 45 ? "is-bad" : "is-mid" });
   tiles.push({ k: "s", l: "Серії", v: `${st.streaks.best} / ${Math.abs(st.streaks.worst)}`, n: "найдовша виграшна / програшна", c: "" });
   if (A) tiles.push({ k: "h", l: "Чесність", v: A.honesty != null ? `${A.honesty}%` : "—", n: A.live ? `наживо виграно ${A.liveWon}` : "ставок наживо не було", c: A.honesty == null ? "" : A.honesty >= 85 ? "is-ok" : A.honesty < 60 ? "is-bad" : "is-mid" });
   // ── the chart: money slip by slip, or the ROI by day ──
   const W = 320, H = 150, P = 8;
-  type Pt = { v: number; at: string; postId?: number; up: boolean };
+  type Pt = { v: number; at: string; postId?: number; up: boolean; big?: boolean };
   const pts: Pt[] = md === "money"
-    ? [{ v: 0, at: "", up: true }, ...st.money!.points.map((p, i, a) => ({ v: p.balance, at: p.at, postId: p.postId, up: p.balance >= (i ? a[i - 1].balance : 0) }))]
+    ? [{ v: 0, at: "", up: true }, ...st.money!.points.map((p, i, a) => ({ v: p.balance, at: p.at, postId: p.postId, big: p.big, up: p.balance >= (i ? a[i - 1].balance : 0) }))]
     : (st.chart.length === 1 ? [{ day: st.chart[0].day, claimed: 0, ours: 0 }, ...st.chart] : st.chart).map((p, i, a) => ({ v: p.ours, at: `${p.day}T12:00:00Z`, up: p.ours >= (i ? a[i - 1].ours : 0) }));
   const vs = pts.map((p) => p.v), lo = Math.min(0, ...vs), hi = Math.max(0, ...vs), span = hi - lo || 1;
   const X = (i: number) => P + (i / Math.max(1, pts.length - 1)) * (W - 2 * P), Y = (v: number) => P + (1 - (v - lo) / span) * (H - 2 * P);
@@ -932,14 +949,14 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
           <path d={line} className="ln" />
         </svg>
         {pts.map((p, i) => i > 0 && (
-          <button key={i} type="button" className={`v3-tgs-dot ${p.up ? "is-up" : "is-down"}${hov === i ? " is-hov" : ""}`} style={{ left: `${(X(i) / W) * 100}%`, top: `${(Y(p.v) / H) * 100}%` }}
-            aria-label={md === "money" ? `Квиток ${when(p.at)}, баланс ${cash(p.v, cc)}` : `${xLab(p.at)}: ${sgn(p.v)}%`}
+          <button key={i} type="button" className={`v3-tgs-dot ${p.up ? "is-up" : "is-down"}${p.big && md === "money" ? " is-big" : ""}${hov === i ? " is-hov" : ""}`} style={{ left: `${(X(i) / W) * 100}%`, top: `${(Y(p.v) / H) * 100}%` }}
+            aria-label={md === "money" ? `${p.big ? "Велика ставка" : "Квиток"} ${when(p.at)}, баланс ${cash(p.v, cc)}` : `${xLab(p.at)}: ${sgn(p.v)}%`}
             onPointerEnter={() => setHov(i)} onFocus={() => setHov(i)} onClick={() => { setHov(i); if (md === "money" && p.postId != null) setSlipAt(p.postId); }} />
         ))}
         {hp && md === "roi" && hov != null && hov > 0 && (() => { const raw = st.chart.length === 1 ? [{ day: st.chart[0].day, claimed: 0, ours: 0 }, ...st.chart] : st.chart, d = raw[hov], prev = raw[hov - 1]; return d && <div className="v3-tgs-tip" style={{ left: `${Math.min(80, Math.max(20, (X(hov) / W) * 100))}%`, top: `${(Y(hp.v) / H) * 100}%` }}><b>{xLab(hp.at)}</b><span>Хто ставив по 100 на кожен прогноз, мав на цей день {sgn(d.ours)}{d.claimed !== d.ours ? ` (за даними каналу ${sgn(d.claimed)})` : ""}</span><em className={tone(d.ours - (prev?.ours ?? 0))}>За цей день {sgn(Math.round(d.ours - (prev?.ours ?? 0)))} з кожних 100 на прогноз</em></div>; })()}
         {hp && md === "money" && hs && <div className="v3-tgs-tip" style={{ left: `${Math.min(80, Math.max(20, (X(hov!) / W) * 100))}%`, top: `${(Y(hp.v) / H) * 100}%` }}><b>{hs.team1 && hs.team2 ? `${hs.team1} — ${hs.team2}` : hs.pick || "Квиток"}</b><span>{slipLine(hs)}</span><em className={hs.profit != null ? tone(hs.profit) : ""}>{hs.profit != null ? cash(hs.profit, hs.currency || cc) : "у грі"} · натисніть — квиток</em></div>}
       </div>
-      <div className="v3-tgs-x"><span>{xLab(pts[1]?.at || pts[0].at)}</span>{md === "money" && <span className="v3-tgs-leg"><i className="is-up" />виграш <i className="is-down" />програш</span>}<span>{xLab(pts[pts.length - 1].at)}</span></div>
+      <div className="v3-tgs-x"><span>{xLab(pts[1]?.at || pts[0].at)}</span>{md === "money" && <span className="v3-tgs-leg"><i className="is-up" />виграш <i className="is-down" />програш{st.risk?.big.length ? <><i className="is-big" />велика ставка</> : null}</span>}<span>{xLab(pts[pts.length - 1].at)}</span></div>
       {md === "money" && (() => { const k = hov ?? pts.length - 1, x = slipOf(pts[k]?.postId); return x && <button type="button" className="v3-tgs-row" onClick={() => setSlipAt(x.postId)}><i className={pts[k].up ? "is-up" : "is-down"} aria-hidden="true" /><span><b>{x.team1 && x.team2 ? `${x.team1} — ${x.team2}` : x.pick || "Квиток"}</b><small>{slipLine(x)}</small></span><strong className={x.profit != null ? tone(x.profit) : ""}>{x.profit != null ? cash(x.profit, x.currency || cc) : "у грі"}</strong><ChevronRight size={16} aria-hidden="true" /></button>; })()}
       {md === "roi" && hov != null && hov > 0 && hp && <div className="v3-tgs-row is-static"><i className={hp.up ? "is-up" : "is-down"} aria-hidden="true" /><span><b>{xLab(hp.at)}</b><small>Хто ставив по 100 на кожен прогноз, мав {sgn(hp.v)} на кінецьь дня</small></span></div>}
       <span className="v3-tgs-sum">{md === "money" ? <>Разом <b className={tone(lastV)}>{cash(lastV, cc)}</b> · {st.money!.points.length} {plural(st.money!.points.length, "розрахований квиток", "розраховані квитки", "розрахованих квитків")}</> : <>Хто ставив по 100 на кожен прогноз — разом <b className={tone(lastV)}>{sgn(lastV)}</b> (перевірено нашим рахунком)</>}</span>
@@ -976,13 +993,22 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
     <div className={`v3-tgs-card v3-tgs-chase${c.chasing ? " is-bad" : ""}`}><b>{c.chasing ? `Підіймає ставку після програшу: +${c.rise}%` : c.rise > 0 ? `Після програшу ставить трохи більше: +${c.rise}%` : "Після програшу ставку не підіймає"}</b>
       <span>Після програшу в середньому {f(c.afterLoss)} ({c.nLoss}), після виграшу {f(c.afterWin)} ({c.nWin})</span></div>
   ); })();
+  // «Найбільша ставка»: the largest stake and how it went; «великі» — 5× the usual stake or more
+  const rk = st.risk, big = rk && rk.usual && rk.biggest.stake >= rk.usual * 2 && (() => { const b = rk.biggest, f = (v: number) => `${nFix(v)} ${CU}`, nb = rk.big.length, lostBig = rk.big.filter((x) => x.result === "Loss").length; return (
+    <button type="button" className={`v3-tgs-card v3-tgs-big${b.result === "Loss" ? " is-bad" : ""}`} onClick={() => setSlipAt(b.postId)}>
+      <b>Найбільша ставка: {f(b.stake)} — {b.result === "Win" ? "виграш" : "програш"}, {cash(b.profit, cc)}</b>
+      <span>Звичайна ставка ~{f(rk.usual!)}{nb ? ` · великих (у 5+ разів більше) ${nb}${lostBig ? `, програно ${lostBig}` : ""}` : ""}</span>
+    </button>
+  ); })();
+  const warn = rk?.warn && A?.winrate != null && <MoneyWarn winrate={A.winrate} profit={rk.total} currency={cc} biggest={rk.worst} />;
   const rows = (title: string, list: TgStats["byGame"]) => list.length > 0 && <div className="v3-tgs-card v3-tgs-wr"><b className="v3-tgs-h">{title}</b>{list.map((r) => (
     <div key={r.name} className="v3-tgs-wrr"><span><b>{r.name}</b><small>{r.won}–{r.lost}{r.roi != null ? ` · ROI ${sgn(r.roi)}%` : ""}</small></span><i aria-hidden="true"><em style={{ width: `${r.winrate}%` }} className={r.winrate >= 55 ? "is-ok" : r.winrate < 45 ? "is-bad" : "is-mid"} /></i><strong>{r.winrate}%</strong></div>
   ))}</div>;
   return (
     <div className="v3-tgs">
       <div className="v3-tgs-tiles">{tiles.map((t) => <div key={t.k} className={`v3-tgs-tile is-${t.k}`}><span>{t.l}</span><b className={t.c}>{t.v}</b><small>{t.n}</small></div>)}</div>
-      <div className="v3-tgs-main">{chart}{(months || chase) && <div className="v3-tgs-side">{months}{chase}</div>}</div>
+      {warn}
+      <div className="v3-tgs-main">{chart}{(months || chase || big) && <div className="v3-tgs-side">{months}{big}{chase}</div>}</div>
       {(st.byGame.length > 0 || st.byMarket.length > 0) && <div className="v3-tgs-two">{rows("Вінрейт за грою", st.byGame)}{rows("Вінрейт за ставкою", st.byMarket)}</div>}
       {st.summaries.length > 0 && <div className="v3-tgs-card v3-tg-claims"><b className="v3-tgs-h">Підсумки каналу і наші дані</b>
         {st.summaries.map((x) => <p key={x.at}>{when(x.at)}{x.period ? ` · ${x.period}` : ""}: канал <b>{x.claimed.won ?? "?"}/{x.claimed.total ?? "?"}</b> · у нас <b className={x.claimed.won != null && x.ours.total && x.claimed.won > x.ours.won ? "is-bad" : ""}>{x.ours.won}/{x.ours.total}</b></p>)}
