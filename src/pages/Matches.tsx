@@ -1314,7 +1314,7 @@ export default function Matches() {
         <div className="v3-mxw-bets">{bs.length ? bs.map((b) => <div key={b.id}><UserAvatar username={b.username} telegram={b.telegram} /><span><b>@{b.username}</b><small>{b.betType} · {Number(b.odds).toFixed(2)}</small></span><strong>{b.currency === "USD" ? `${b.originalAmount ?? b.amount} $` : `${Math.round(b.amount)} ₴`}</strong></div>) : <p className="v3-mxw-none">На цей матч ставок немає</p>}</div>
         <div className="v3-mxw-df">
           {!m.manual && <button type="button" className="v3-uwb" disabled={!online} onClick={() => { setEdit(formOf(m)); setWEdit(m.id); }}><Pencil size={14} aria-hidden="true" />Редагувати</button>}
-          <button type="button" className="v3-uwb is-softred" disabled={!online} onClick={() => (m.manual ? removeManual(m, true) : setDelAsk(m))}>Видалити матч</button>
+          <button type="button" className="v3-uwb is-red" disabled={!online} onClick={() => (m.manual ? removeManual(m, true) : setDelAsk(m))}>Видалити матч</button>
         </div>
       </aside>
     );
@@ -1429,7 +1429,7 @@ export default function Matches() {
         </div>
         {t.variants[0] && <div className="v3-mxw-newsp"><p>Нове написання з джерел — «{t.variants[0]}». Підтвердіть, якщо це та сама команда.</p><div><button type="button" className="v3-uwb is-white" disabled={!online || !!saving} onClick={() => notSame(t, t.variants[0])}>Різні команди</button><button type="button" className="v3-uwb is-green" disabled={!online || !!saving} onClick={() => addAliases(t, [t.variants[0]])}>Це одна команда</button></div></div>}
         <div className="v3-mxw-last"><small>Останні матчі</small>{last.length ? last.slice(0, 4).map((x) => <div key={x.id}><span>{x.day === today ? "сьогодні" : dayShort(x.day)} · {x.opp}</span><b className={x.r === "W" ? "is-win" : x.r === "L" ? "is-loss" : ""}>{x.score}</b></div>) : <span className="v3-mxw-none">ще немає завершених матчів</span>}</div>
-        <div className="v3-mxw-df"><button type="button" className="v3-uwb" disabled={!online} onClick={() => { setLogoFor(t); logoInput.current?.click(); }}>Змінити логотип</button><button type="button" className="v3-uwb is-softred" disabled={!online} onClick={() => setDelTeam(t)}>Приховати команду</button></div>
+        <div className="v3-mxw-df"><button type="button" className="v3-uwb" disabled={!online} onClick={() => { setLogoFor(t); logoInput.current?.click(); }}>Змінити логотип</button><button type="button" className="v3-uwb is-red" disabled={!online} onClick={() => setDelTeam(t)}>Приховати команду</button></div>
       </aside>
     );
   };

@@ -607,7 +607,7 @@ export default function Telegram() {
         {wCh.status !== "block" && <div className={`v3-tgw-more${wCh.isTest ? " is-3" : ""}`}>
           <button type="button" className="v3-uwb is-soft" disabled={!online} onClick={() => void reread(wCh.handle)}><RefreshCw size={13} aria-hidden="true" />Перечитати пости</button>
           <button type="button" className="v3-uwb is-soft" disabled={!online} onClick={() => void archive(wCh.handle)}><History size={13} aria-hidden="true" />Архів</button>
-          {wCh.isTest && <button type="button" className="v3-uwb is-softred" disabled={!online} onClick={() => setDelAsk(wCh)}><Trash2 size={13} aria-hidden="true" />Видалити</button>}
+          {wCh.isTest && <button type="button" className="v3-uwb is-red" disabled={!online} onClick={() => setDelAsk(wCh)}><Trash2 size={13} aria-hidden="true" />Видалити</button>}
         </div>}
       </aside>
     );
