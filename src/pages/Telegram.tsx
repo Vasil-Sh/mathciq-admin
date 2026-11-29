@@ -1160,7 +1160,8 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
           <small className="v3-tg-note">«Авто» — з квитка, потім наша перевірка за рахунком. «Очікує» — закриє наша перевірка.</small>
           </>}
           {post.handle && <button type="button" className="v3-tg-reread" disabled={!online || saving} onClick={() => void reread()}><RefreshCw size={16} aria-hidden="true" />Перечитати цей пост</button>}
-          <div className="v3-mxp-acts">
+          <div className="v3-mxp-acts v3-tg-fixacts">
+            {post.handle && <button type="button" className="v3-tg-reread is-inrow" disabled={!online || saving} onClick={() => void reread()}><RefreshCw size={15} aria-hidden="true" />Перечитати пост</button>}
             <button type="button" className="is-grey" onClick={onClose}>Скасувати</button>
             <button type="button" className="is-green" disabled={!online || saving || (kind === "bet" && !match)} onClick={() => void save(kind === "bet" ? "bet" : "other")}>{saving ? "Зберігаємо…" : kind === "bet" ? "Зберегти прогноз" : "Зберегти"}</button>
           </div>

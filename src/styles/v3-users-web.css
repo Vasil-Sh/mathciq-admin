@@ -1817,3 +1817,11 @@
   .v3-mxw-pgrid { align-items: stretch; }
   .v3-mxw-pgrid > .v3-mxw-pc > .v3-mxw-pf { margin-top: auto; }
 }
+.v3-tg-reread.is-inrow { display: none; }
+@media (min-width: 768px) {
+  .v3-tg-fix .v3-tg-reread:not(.is-inrow) { display: none; }
+  .v3-tg-fix .v3-tg-fixacts { display: flex !important; align-items: center; gap: 8px; }
+  .v3-tg-fix .v3-tg-fixacts > .v3-tg-reread.is-inrow { display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; height: 46px; margin: 0 auto 0 0; padding: 0 16px; white-space: nowrap; }
+  .v3-tgw-fix .v3-tg-fixacts > button { flex: 1 1 0; }
+  .v3-tgw-fix .v3-tg-fixacts > .v3-tg-reread.is-inrow { flex: 1 1 0; margin: 0; padding: 0 10px; }
+}
