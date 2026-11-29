@@ -1825,3 +1825,4 @@
   .v3-tgw-fix .v3-tg-fixacts > button { flex: 1 1 0; }
   .v3-tgw-fix .v3-tg-fixacts > .v3-tg-reread.is-inrow { flex: 1 1 0; margin: 0; padding: 0 10px; }
 }
+@media (min-width: 768px) { .v3-mxw-cov { color: #6b7384; font-size: 11px; line-height: 1.4; } }
