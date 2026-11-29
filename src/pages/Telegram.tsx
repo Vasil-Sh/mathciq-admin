@@ -31,7 +31,7 @@ const MARKET = (p: TgPost) => {
   if (m === "Match Winner") return `П${p.pick === p.team2 ? 2 : 1} · ${p.pick}`;
   const t = /^Total Maps (Over|Under) ([\d.]+)$/.exec(m); if (t) return `Тотал карт ${t[1] === "Over" ? ">" : "<"} ${t[2]}`;
   const h = /^Handicap ([+-][\d.]+)$/.exec(m); if (h) return `Фора ${h[1].replace("-", "−")} · ${p.pick}`;
-  const mw = /^Map (\d) Winner$/.exec(m); if (mw) return `Карта ${mw[1]} · ${p.pick}`;
+  const mw = /^Map (\d) Winner( \(no OT\))?$/.exec(m); if (mw) return `Карта ${mw[1]}${mw[2] ? " без ОТ" : ""} · ${p.pick}`;
   const mt = /^Map (\d) Total (Over|Under) ([\d.]+)$/.exec(m); if (mt) return `Карта ${mt[1]} · тотал раундів ${mt[2] === "Over" ? ">" : "<"} ${mt[3]}`;
   const mh = /^Map (\d) Handicap ([+-][\d.]+)$/.exec(m); if (mh) return `Карта ${mh[1]} · фора ${mh[2].replace("-", "−")} · ${p.pick}`;
   return m;
@@ -125,9 +125,9 @@ function Candidates({ onAdd }: { onAdd: (h: string) => void }) {
 
 /** What a slip's bet is, in words: a win in the match or on a map, a handicap, a total. */
 const slipMarket = (x: TgSlip) => {
-  const m = x.market || "", mw = /^Map (\d) Winner$/.exec(m);
+  const m = x.market || "", mw = /^Map (\d) Winner( \(no OT\))?$/.exec(m);
   if (m === "Match Winner") return `Перемога в матчі · ${x.pick}`;
-  if (mw) return `Перемога на карті ${mw[1]} · ${x.pick}`;
+  if (mw) return `Перемога на карті ${mw[1]}${mw[2] ? " (без ОТ)" : ""} · ${x.pick}`;
   return MARKET({ market: m, pick: x.pick, team1: x.team1, team2: x.team2 } as TgPost);
 };
 
@@ -1062,7 +1062,7 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
     setSide(sd); setMapN(1); setPlus(false); setMapK("win");
     setKind(post.kind === "bet" || post.kind === "unknown" ? "bet" : post.reason === "Повтор" || post.reason === "Результат" ? "repeat" : post.reason === "Опитування" ? "poll" : post.reason === "Підсумок" ? "summary" : post.reason === "Повернення" ? "void" : "info");
     setRes(post.settledBy === "admin" && post.result ? post.result : "auto");
-    const mm = /^Map (\d) Winner$/.exec(mkt), hh = /^Handicap ([+-])([\d.]+)$/.exec(mkt), tt = /^Total Maps (Over|Under) ([\d.]+)$/.exec(mkt);
+    const mm = /^Map (\d) Winner(?: \(no OT\))?$/.exec(mkt), hh = /^Handicap ([+-])([\d.]+)$/.exec(mkt), tt = /^Total Maps (Over|Under) ([\d.]+)$/.exec(mkt);
     const mh = /^Map (\d) Handicap ([+-])([\d.]+)$/.exec(mkt), mt = /^Map (\d) Total (Over|Under) ([\d.]+)$/.exec(mkt);
     if (mh) { setMk("map"); setMapK("hcp"); setMapN(Number(mh[1])); setPlus(mh[2] === "+"); setLine(mh[3]); return; }
     if (mt) { setMk("map"); setMapK("total"); setMapN(Number(mt[1])); setOver(mt[2] === "Over"); setLine(mt[3]); return; }
