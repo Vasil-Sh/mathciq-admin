@@ -348,7 +348,7 @@ export default function Telegram() {
     try { await bulkTgInfo(items); toast.success(`Позначено «Інфо»: ${items.length}`); setPicked(new Set()); setPickMode(false); void load(); }
     catch (e) { toast.error("Не вдалося", { description: (e as Error).message }); }
   };
-  const [pf, setPf] = useState<"all" | "tips" | "slips" | "unknown">("all");
+  const [pf, setPf] = useState<"all" | "tips" | "pending" | "slips" | "unknown">("all");
   const [plist, setPlist] = useState<{ items: TgPost[]; more: boolean; loading: boolean } | null>(null);
   useEffect(() => { setMore(false); setPf("all"); setPlist(null); }, [sel]);
   const loadPosts = async (f: typeof pf, append: boolean) => {
@@ -555,11 +555,11 @@ export default function Telegram() {
     );
     const shown = plist ? plist.items : posts;
     const canMore = plist ? plist.more : !!posts && posts.length >= 30;
-    const pcount: Record<string, number | undefined> = wCh ? { all: wCh.all?.posts, tips: wCh.all?.tips, slips: (wCh.money || []).reduce((x, m) => x + m.bets + (m.openBets ?? 0), 0), unknown: wCh.all?.unknown } : {};
+    const pcount: Record<string, number | undefined> = wCh ? { all: wCh.all?.posts, tips: wCh.all?.tips, pending: wCh.all?.pending, slips: (wCh.money || []).reduce((x, m) => x + m.bets + (m.openBets ?? 0), 0), unknown: wCh.all?.unknown } : {};
     const postsCard = sel && wCh && (
       <div className="v3-adw-card v3-tgw-posts" key={`p-${wCh.handle}`}>
         <div className="v3-tgw-ph"><h2>Останні пости <small>· {wCh.title || at(wCh.handle)} · перевірено {hhmm(wCh.checkedAt)}</small></h2>
-          <div className="v3-uw-chips" role="radiogroup" aria-label="Які пости">{([["all", "Усі"], ["tips", "Прогнози"], ["slips", "Квитки"], ["unknown", "Нерозпізнані"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={pf === k} className={pf === k ? "is-on" : ""} onClick={() => pickPf(k)}>{l}{pcount[k] != null ? <b>{pcount[k]}</b> : null}</button>)}</div>
+          <div className="v3-uw-chips" role="radiogroup" aria-label="Які пости">{([["all", "Усі"], ["tips", "Прогнози"], ["pending", "Очікують"], ["slips", "Квитки"], ["unknown", "Нерозпізнані"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={pf === k} className={pf === k ? "is-on" : ""} onClick={() => pickPf(k)}>{l}{pcount[k] != null ? <b>{pcount[k]}</b> : null}</button>)}</div>
           <div className="v3-mxw-view" role="group" aria-label="Вигляд"><button type="button" className={view === "list" ? "is-on" : ""} aria-pressed={view === "list"} aria-label="Списком" onClick={() => pickView("list")}><List size={15} /></button><button type="button" className={view === "grid" ? "is-on" : ""} aria-pressed={view === "grid"} aria-label="Картками" onClick={() => pickView("grid")}><LayoutGrid size={15} /></button></div></div>
         {shown === null || (plist?.loading && !plist.items.length) ? <div className="v3-adw-skel">{[0, 1, 2].map((i) => <i key={i} style={{ height: 64 }} />)}</div>
           : !shown.length ? <p className="v3-mxw-none">{pf === "all" ? "Постів ще немає — перший збір за кілька хвилин." : "Таких постів немає."}</p>
@@ -816,8 +816,8 @@ export default function Telegram() {
                 <button type="button" className={view === "list" ? "is-on" : ""} aria-pressed={view === "list"} aria-label="Списком" onClick={() => pickView("list")}><List size={16} aria-hidden="true" /></button>
                 <button type="button" className={view === "grid" ? "is-on" : ""} aria-pressed={view === "grid"} aria-label="Картками" onClick={() => pickView("grid")}><LayoutGrid size={16} aria-hidden="true" /></button>
               </span></div>
-            {(() => { const n: Record<string, number | undefined> = { all: ch.all?.posts, tips: ch.all?.tips, slips: (ch.money || []).reduce((x, m) => x + m.bets + (m.openBets ?? 0), 0), unknown: ch.all?.unknown }; return (
-            <div className="v3-mxp-bar v3-tg-pfbar"><div className="v3-mxp-days" role="radiogroup" aria-label="Які пости">{([["all", "Усі"], ["tips", "Прогнози"], ["slips", "Квитки"], ["unknown", "Нерозпізнані"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={pf === k} className={pf === k ? "is-on" : ""} onClick={() => pickPf(k)}>{l}{n[k] ? <b>{n[k]}</b> : null}</button>)}</div></div>); })()}
+            {(() => { const n: Record<string, number | undefined> = { all: ch.all?.posts, tips: ch.all?.tips, pending: ch.all?.pending, slips: (ch.money || []).reduce((x, m) => x + m.bets + (m.openBets ?? 0), 0), unknown: ch.all?.unknown }; return (
+            <div className="v3-mxp-bar v3-tg-pfbar"><div className="v3-mxp-days" role="radiogroup" aria-label="Які пости">{([["all", "Усі"], ["tips", "Прогнози"], ["pending", "Очікують"], ["slips", "Квитки"], ["unknown", "Нерозпізнані"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={pf === k} className={pf === k ? "is-on" : ""} onClick={() => pickPf(k)}>{l}{n[k] ? <b>{n[k]}</b> : null}</button>)}</div></div>); })()}
             {(() => { const shown = plist ? plist.items : posts; const canMore = plist ? plist.more : !!posts && posts.length >= 30;
               const card = (p: TgPost) => view === "grid" ? (
                 <li key={p.postId} className="v3-tg-pg" onClick={() => setFix({ ...p, title: ch.title })}>
