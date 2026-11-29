@@ -111,7 +111,7 @@ export interface TgStats {
 }
 export const fetchTgStats = (handle: string) => api.get<TgStats>(`/admin/tg-sources/${encodeURIComponent(handle)}/stats`);
 export const runTgGolden = () => api.post<{ ok: true; running: boolean }>("/admin/tg-sources/golden");
-export interface TgSlip { postId: number; postedAt: string; kind: string; reason: string | null; result: "Win" | "Loss" | "Void" | null; slip: string | null; stake: number; currency: string | null; payout: number | null; odds: number | null; team1: string | null; team2: string | null; pick: string | null; market: string | null; readBy: string | null; counted: boolean; profit: number | null; why: string | null }
+export interface TgSlip { postId: number; postedAt: string; kind: string; reason: string | null; result: "Win" | "Loss" | "Void" | null; slip: string | null; stake: number | null; currency: string | null; payout: number | null; odds: number | null; team1: string | null; team2: string | null; pick: string | null; market: string | null; readBy: string | null; counted: boolean; profit: number | null; why: string | null; /** A tip without a sum: in the winrate, not in the money. */ noStake?: boolean }
 export const fetchTgSlips = (handle: string) => api.get<{ slips: TgSlip[] }>(`/admin/tg-sources/${encodeURIComponent(handle)}/slips`).then((r) => r.slips);
 export const fetchTgPostsPage = (handle: string, filter: string, before?: string) => api.get<{ posts: TgPost[]; more?: boolean }>(`/admin/tg-sources/${encodeURIComponent(handle)}/posts?filter=${filter}${before ? `&before=${encodeURIComponent(before)}` : ""}`);
 export const rereadTgPost = (handle: string, postId: number) => api.post<{ ok: true }>(`/admin/tg-posts/${encodeURIComponent(handle)}/${postId}/reread`);

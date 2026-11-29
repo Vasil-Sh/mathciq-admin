@@ -750,3 +750,9 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-mwarn b { color: #c2341f; font-size: 14px; font-weight: 700; }
 .v3-tg-mwarn span { color: #6b4a46; font-size: 12.5px; line-height: 1.4; }
 .v3-tg-rankm { margin-left: 2px; color: #6b7384; font-size: 10px; font-weight: 700; }
+
+/* bets without a sum: in the list of bets (only in the winrate), and their number in the money card */
+.v3-tg-st.is-nosum { height: 20px; padding: 0 8px; background: #eef0f4; color: #6b7384; font-size: 11px; }
+.v3-tg-sl2 .v3-tg-st.is-nosum { margin-right: 6px; vertical-align: 1px; }
+.v3-tg-slips li.is-nosum .is-why, .v3-tgw-slr.is-nosum .is-why { color: #8a93a2; font-weight: 500; }
+.v3-tg-nosum { display: block; color: #8a93a2; font-weight: 500; }

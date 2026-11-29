@@ -183,7 +183,25 @@ function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; on
 /** One slip: the match, the market, the stake → payout, the odds and what it brought. */
 function SlipItem({ x, wide }: { x: TgSlip; wide?: boolean }) {
   const RS: Record<string, [string, string]> = { Win: ["Виграш", "is-ok"], Loss: ["Програш", "is-bad"], Void: ["Повернення", "is-off"] };
-  const c = x.currency ? (CUR[x.currency] || x.currency) : ""; const n = (v: number) => v.toLocaleString("uk-UA", { maximumFractionDigits: 2 }); const r = x.result ? RS[x.result] : null;
+  const c = x.currency ? (CUR[x.currency] || x.currency) : ""; const n = (v: number | null) => (v ?? 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 }); const r = x.result ? RS[x.result] : null;
+  const ns = <em className="v3-tg-st is-nosum">без суми</em>;
+  if (x.noStake && wide) return (
+    <li className="v3-tgw-slr is-nosum">
+      <small>{when(x.postedAt)}</small>
+      <span><b>{x.team1 && x.team2 ? `${x.team1} — ${x.team2}` : x.pick || "—"}</b>{x.market && <em>{slipMarket(x)}</em>}</span>
+      <span>{ns}</span>
+      <span>{x.odds ? odds(x.odds) : "—"}</span>
+      <span>{r ? <em className={`v3-tg-st ${r[1]}`}>{r[0]}</em> : <em className="v3-tg-st is-warn">Очікується</em>}</span>
+      <b className="is-why">лише у вінрейті</b>
+    </li>
+  );
+  if (x.noStake) return (
+          <li className="is-nosum">
+            <span className="v3-tg-sl1"><small>{when(x.postedAt)}</small><b>{x.team1 && x.team2 ? `${x.team1} — ${x.team2}` : x.pick || "—"}</b>{r ? <em className={`v3-tg-st ${r[1]}`}>{r[0]}</em> : <em className="v3-tg-st is-warn">Очікується</em>}</span>
+            {x.market && <span className="v3-tg-sl3">{slipMarket(x)}</span>}
+            <span className="v3-tg-sl2">{ns}{x.odds ? ` кф ${odds(x.odds)}` : ""}<b className="is-why">лише у вінрейті</b></span>
+          </li>
+  );
   if (wide) return (
     <li className={`v3-tgw-slr${x.counted ? "" : " is-off"}`}>
       <small>{when(x.postedAt)}</small>
@@ -209,13 +227,13 @@ function SlipList({ handle, title, wide }: { handle: string; title: string; wide
   const [list, setList] = useState<TgSlip[] | null>(null);
   useEffect(() => { fetchTgSlips(handle).then(setList).catch(() => setList([])); }, [handle]);
   return (<>
-    <button type="button" className="v3-tg-slipt" onClick={() => setOpen(true)}><Ticket size={16} aria-hidden="true" />{wide ? "Квитки" : "Квитки зі ставками"}{list ? ` · ${list.length}` : ""}</button>
+    <button type="button" className="v3-tg-slipt" onClick={() => setOpen(true)}><Ticket size={16} aria-hidden="true" />{wide ? "Ставки" : "Ставки й квитки"}{list ? ` · ${list.length}` : ""}</button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className={`v3-sheet v3-pay-sheet v3-tg-sheet${wide ? " v3-tg-slipsm" : ""}`}>
-        <DialogTitle>Квитки зі ставками</DialogTitle>
-        <DialogDescription>{title} · кожен квиток із сумою, що показав канал</DialogDescription>
-        {!list ? <p className="v3-tg-note">Завантажуємо…</p> : !list.length ? <p className="v3-tg-note">Квитків із сумою ставки ще не було.</p> : <ul className="v3-tg-slips">{wide && <li className="v3-tgw-slh" aria-hidden="true"><span>Коли</span><span>Матч і ставка</span><span>Ставка → виплата</span><span>Кф</span><span>Результат</span><span>Прибуток</span></li>}{list.map((x) => <SlipItem key={x.postId} x={x} wide={wide} />)}</ul>}
-        <p className="v3-tg-note">У «Гроші каналу» йдуть квитки прогнозів, кожен раз. Прибуток виграшу — виплата мінус ставка (або ставка × (кф − 1)).</p>
+        <DialogTitle>Ставки й квитки</DialogTitle>
+        <DialogDescription>{title} · {list ? `${list.filter((x) => !x.noStake).length} із сумою · ${list.filter((x) => x.noStake).length} без суми` : "кожна ставка каналу"}</DialogDescription>
+        {!list ? <p className="v3-tg-note">Завантажуємо…</p> : !list.length ? <p className="v3-tg-note">Ставок ще не було.</p> : <ul className="v3-tg-slips">{wide && <li className="v3-tgw-slh" aria-hidden="true"><span>Коли</span><span>Матч і ставка</span><span>Ставка → виплата</span><span>Кф</span><span>Результат</span><span>Прибуток</span></li>}{list.map((x) => <SlipItem key={x.postId} x={x} wide={wide} />)}</ul>}
+        <p className="v3-tg-note">У «Гроші каналу» йдуть квитки з сумою, кожен раз. Прибуток виграшу — виплата мінус ставка (або ставка × (кф − 1)). Ставки «без суми» — у вінрейті й окупності на 1 одиницю, у гроші не йдуть.</p>
         <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={() => setOpen(false)}>Закрити</button></div>
       </DialogContent>
     </Dialog>
@@ -468,13 +486,18 @@ export default function Telegram() {
             {ch.status === "block" ? <p className="v3-tg-warn">Заблоковано в «Підтримці». Пости не збираємо, статистику не показуємо.</p>
               : ch.status === "err" ? <p className="v3-tg-warn is-bad">{ch.error}. Перевірте, чи канал публічний і чи не змінив нікнейм.</p> : null}
             {ch.status !== "block" && !ch.money?.length && <div className="v3-tg-bank is-empty"><div className="v3-tg-bankh"><span>Гроші каналу за квитками</span><b>—</b></div><small className="v3-tg-bankn">Квитків із сумою ставки ще не було — гроші порахуємо, коли канал покаже квиток зі ставкою.</small></div>}
-            {!!ch.money?.length && ch.money.map((m) => { const c = CUR[m.currency] || m.currency, f = (n?: number) => `${(n || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${c}`; return (
+            {!!ch.money?.length && ch.money.map((m, mi) => { const c = CUR[m.currency] || m.currency, f = (n?: number) => `${(n || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${c}`;
+              // every bet of the channel is counted here — the ones without a sum («без суми») only by number (on the first currency's card)
+              const sum = (k: "bets" | "wins" | "losses" | "openBets") => (ch.money || []).reduce((a, x) => a + (x[k] ?? 0), 0);
+              const ns = mi > 0 || !ch.all ? { all: 0, w: 0, l: 0 } : { all: Math.max(0, (ch.all.tips ?? 0) - sum("bets") - sum("openBets")), w: Math.max(0, (ch.all.won ?? 0) - sum("wins")), l: Math.max(0, (ch.all.lost ?? 0) - sum("losses")) };
+              const cnt = (k: number, extra: number) => <em>{k + extra} {plural(k + extra, "ставка", "ставки", "ставок")}{extra ? <span className="v3-tg-nosum">{extra} без суми</span> : null}</em>;
+              return (
               <div key={m.currency} className="v3-tg-bank">
                 <div className="v3-tg-bankh"><span>Гроші каналу за квитками</span><b className={tone(m.profit)}>{cash(m.profit, m.currency)}{m.profitUsd != null && !["USD", "USDT"].includes(m.currency) ? <small className="v3-tg-usd">≈ {cash(m.profitUsd, "USD")}</small> : null}</b></div>
                 <div className="v3-tg-banks">
-                  <div><small>Поставив</small><b>{f(m.staked)}</b><em>{m.bets} {plural(m.bets, "ставка", "ставки", "ставок")}</em></div>
-                  <div className="is-ok"><small>Виграв</small><b>{m.won ? "+" : ""}{f(m.won)}</b><em>{m.wins ?? 0} {plural(m.wins ?? 0, "ставка", "ставки", "ставок")}</em></div>
-                  <div className="is-bad"><small>Програв</small><b>{m.lost ? "−" : ""}{f(m.lost)}</b><em>{m.losses ?? 0} {plural(m.losses ?? 0, "ставка", "ставки", "ставок")}</em></div>
+                  <div><small>Поставив</small><b>{f(m.staked)}</b>{cnt(m.bets + (m.openBets ?? 0), ns.all)}</div>
+                  <div className="is-ok"><small>Виграв</small><b>{m.won ? "+" : ""}{f(m.won)}</b>{cnt(m.wins ?? 0, ns.w)}</div>
+                  <div className="is-bad"><small>Програв</small><b>{m.lost ? "−" : ""}{f(m.lost)}</b>{cnt(m.losses ?? 0, ns.l)}</div>
                 </div>
                 {m.roi != null && <small className="v3-tg-bankn">Окупність грошей <b className={tone(m.roi)}>{pct(m.roi)}</b> — прибуток на кожні 100 поставлених, великі ставки важать більше</small>}
                 {!!m.openBets && <small className="v3-tg-bankn">Ще в грі: {f(m.open)} · {m.openBets} {plural(m.openBets, "ставка", "ставки", "ставок")}</small>}
@@ -935,7 +958,7 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
   const slipOf = (id?: number) => (id == null ? null : slips?.find((x) => x.postId === id) ?? null);
   const hp = hov != null ? pts[hov] : null, hs = hp ? slipOf(hp.postId) : null;
   const xLab = (at: string) => { if (!at) return ""; const d = new Date(at), today = d.toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" }) === new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Kyiv" }); return md === "money" && today ? `сьогодні ${hhmm(at)}` : d.toLocaleDateString("uk-UA", { day: "numeric", month: "short", timeZone: "Europe/Kyiv" }); };
-  const slipLine = (x: TgSlip) => [x.market ? slipMarket(x) : x.pick, x.odds ? `кф ${odds(x.odds)}` : "", `${nFix(x.stake)} ${CUR[x.currency || ""] || x.currency || ""}`].filter(Boolean).join(" · ");
+  const slipLine = (x: TgSlip) => [x.market ? slipMarket(x) : x.pick, x.odds ? `кф ${odds(x.odds)}` : "", x.stake != null ? `${nFix(x.stake)} ${CUR[x.currency || ""] || x.currency || ""}` : "без суми"].filter(Boolean).join(" · ");
   const chart = (hasMoney || hasRoi) && (
     <div className="v3-tgs-card v3-tgs-chart">
       <div className="v3-tgs-ch"><b>{md === "money" ? "Гроші, квиток за квитком" : "Окупність, день за днем"}</b>
