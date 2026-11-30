@@ -1,0 +1,45 @@
+import { api, getApiBase } from "@/lib/apiClient";
+import { absLogo } from "@/lib/matchesModel";
+
+export type Verdict = "value" | "safe" | "skip" | "none";
+/** One bet on the match: our chance, its price (if any), the edge (p × c − 1). */
+export interface Market { key: string; label: string; sub: string; pick: 1 | 2 | null; p: number; c: number | null; src: string | null; edge: number | null }
+export interface Prediction {
+  matchId: string; game: "cs2" | "dota2"; team1: string; team2: string; start: string; type: string | null; tier: string | null; tournament: string | null;
+  logo1: string | null; logo2: string | null;
+  /** Our chance for team 1 (0–1); the first one we gave; each source's chance for team 1. */
+  p1: number; firstP1: number; elo: number | null; rank: number | null; market: number | null; pm: number | null; tg: number | null;
+  /** The match win prices: the bookmakers' («book»), Azuro's or Polymarket's («pm»); the first ones we saw. */
+  coeff1: number | null; coeff2: number | null; priceSrc: "book" | "azuro" | "pm" | null; open1: number | null; open2: number | null;
+  verdict: Verdict; side: 1 | 2 | null; edge: number | null; flags: string[];
+  /** Every bet on the match and the best one; trust 1–5, the ± range; the stake (% of the bank and the sum). */
+  markets: Market[]; best: Market | null; conf: number | null; range: number | null; stakePct: number | null; stake: number | null;
+  /** The price when we first recommended it and the last one before the start (CLV). */
+  tipCoeff: number | null; closeCoeff: number | null;
+}
+export interface Risk { bank: number; kelly: number; maxPct: number; minEdge: number; minConf: number; perDay: number; noBo1: boolean; noAgainstMove: boolean }
+export interface PredictionsReport {
+  upcoming: Prediction[];
+  settled: number;
+  brier: number | null; brierMarket: number | null;
+  calibration: { from: number; to: number; n: number; said: number | null; won: number | null }[];
+  byVerdict: Partial<Record<"value" | "safe", { n: number; won: number; winrate: number | null; roi: number | null }>>;
+  clv: { n: number; better: number; avg: number } | null;
+  misses: { unlucky: number; wrong: number };
+  last: { matchId: string; team1: string; team2: string; start: string; label: string | null; verdict: string | null; coeff: number | null; close: number | null; won: boolean | null }[];
+  risk: Risk;
+  weights: Record<"market" | "elo" | "rank" | "pm" | "tg", number>; learned: boolean;
+}
+export interface PredictionDetail {
+  matchId: string;
+  maps: { map: string; a: number | null; aN: number; b: number | null; bN: number }[];
+  form: { a: ("W" | "L")[]; b: ("W" | "L")[] };
+  tired: { a: boolean; b: boolean };
+}
+const API_BASE = getApiBase();
+export const fetchPredictions = async () => {
+  const r = await api.get<PredictionsReport>("/admin/predictions");
+  return { ...r, upcoming: r.upcoming.map((p) => ({ ...p, markets: p.markets || [], logo1: absLogo(p.logo1, API_BASE), logo2: absLogo(p.logo2, API_BASE) })) };
+};
+export const fetchPrediction = (id: string) => api.get<PredictionDetail>(`/admin/predictions/${encodeURIComponent(id)}`);
+export const saveRisk = (r: Partial<Risk>) => api.put<Risk>("/admin/predictions/risk", r);

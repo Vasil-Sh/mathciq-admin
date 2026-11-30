@@ -14,6 +14,7 @@ const Banners = lazy(() => import("@/pages/Banners"));
 const Settings = lazy(() => import("@/pages/Settings"));
 const Support = lazy(() => import("@/pages/Support"));
 const Telegram = lazy(() => import("@/pages/Telegram"));
+const Predictor = lazy(() => import("@/pages/Predictor"));
 import AdminLayout from "@/components/AdminLayout";
 
 import NotFound from "@/pages/NotFound";
@@ -83,6 +84,7 @@ function AppRoutes() {
         <Route path="/payments" element={<Payments />} />
         <Route path="/matches" element={<Matches />} />
         <Route path="/telegram" element={<Suspense fallback={<RouteFallback label="Завантаження каналів…" />}><Telegram /></Suspense>} />
+        <Route path="/predictor" element={<Suspense fallback={<RouteFallback label="Завантаження прогнозів…" />}><Predictor /></Suspense>} />
         <Route path="/support" element={<Suspense fallback={<RouteFallback label="Завантаження підтримки…" />}><Support /></Suspense>} />
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="*" element={<NotFound />} />

@@ -1,0 +1,341 @@
+import { useEffect, useMemo, useState } from "react";
+import { Check, ChevronRight, Filter, LayoutGrid, List, RefreshCw, ShieldCheck, SlidersHorizontal, Target, TrendingUp, X } from "lucide-react";
+import { toast } from "sonner";
+import PillTrack from "@/components/PillTrack";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useOnline } from "@/hooks/useMediaOnline";
+import { plural } from "@/lib/dashboardInsights";
+import { fetchPrediction, fetchPredictions, saveRisk, type Market, type Prediction, type PredictionDetail, type PredictionsReport, type Risk } from "@/lib/predictionsApi";
+import "@/styles/v3-predictor.css";
+
+// «Предиктор» (design: the «Предиктор» page of the canvas) — for each match the best bet among all of them, how sure, how much;
+// the learning and the prices as two tiles; the sections as on «Матчі»; days, the game filter and list / cards; the report; the risk limits.
+type Tab = "value" | "safe" | "all" | "report";
+type Day = "today" | "tomorrow" | "later";
+const LEARN_AFTER = 100;
+const VIEW_KEY = "v3-pr-view";
+const pc = (v: number | null | undefined) => (v == null ? "—" : `${Math.round(v * 100)}%`);
+const kf = (v: number | null | undefined) => (v == null ? "—" : v.toFixed(2).replace(".", ","));
+const sg = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v * 100))}%`;
+const kyiv = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/Kyiv" });
+const hm = (iso: string) => new Date(iso).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Kyiv" });
+const dayOf = (iso: string): Day => { const d = kyiv(new Date(iso)), t = kyiv(new Date()), tm = kyiv(new Date(Date.now() + 86_400_000)); return d === t ? "today" : d === tm ? "tomorrow" : "later"; };
+const DAY_LABEL: Record<Day, string> = { today: "Сьогодні", tomorrow: "Завтра", later: "Далі" };
+const VERDICT: Record<Prediction["verdict"], [string, string]> = { value: ["Вигідний", "is-value"], safe: ["Надійний", "is-safe"], skip: ["Пропустити", "is-skip"], none: ["Немає кф", "is-none"] };
+const GAME = (g: string) => (g === "dota2" ? "Dota 2" : "CS2");
+
+function Logo({ src, name, big }: { src: string | null; name: string; big?: boolean }) {
+  const [bad, setBad] = useState(false);
+  return src && !bad ? <img className={`v3-pr-logo${big ? " is-big" : ""}`} src={src} alt="" loading="lazy" onError={() => setBad(true)} />
+    : <span className={`v3-pr-logo is-ini${big ? " is-big" : ""}`} aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>;
+}
+
+/** A row of the list: time and game, both teams with our chance, the verdict and the best bet. */
+function Row({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
+  const [vl, vc] = VERDICT[p.verdict], b = p.best, side = b?.pick ?? null;
+  return (
+    <button type="button" className="v3-pr-row" onClick={onOpen}>
+      <span className="v3-pr-time"><b>{hm(p.start)}</b><small>{GAME(p.game)}</small></span>
+      <span className="v3-pr-teams">
+        <span className={side === 1 ? "is-pick" : ""}><Logo src={p.logo1} name={p.team1} /><em>{p.team1}</em></span><b className={side === 1 ? "is-pick" : ""}>{pc(p.p1)}</b>
+        <span className={side === 2 ? "is-pick" : ""}><Logo src={p.logo2} name={p.team2} /><em>{p.team2}</em></span><b className={side === 2 ? "is-pick" : ""}>{pc(1 - p.p1)}</b>
+      </span>
+      <span className="v3-pr-vcol"><span className={`v3-pr-v ${vc}`}>{vl}</span>{b?.edge != null && p.verdict !== "none" && <small className={b.edge >= 0 ? "is-ok" : "is-bad"}>{sg(b.edge)}</small>}</span>
+      {b && b.c != null && p.verdict !== "none" && <span className={`v3-pr-best ${vc}`}><Target size={13} strokeWidth={2.2} aria-hidden="true" /><span><b>{b.label}</b> · кф {kf(b.c)}</span></span>}
+    </button>
+  );
+}
+
+/** A card of the cards view: verdict and game, the chance between the logos, the best bet and its edge. */
+function Tile({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
+  const [vl, vc] = VERDICT[p.verdict], b = p.best, side = b?.pick ?? null;
+  return (
+    <button type="button" className="v3-pr-tile" onClick={onOpen}>
+      <span className="v3-pr-tile-top"><span className={`v3-pr-v ${vc}`}>{vl}</span><span className={`v3-pr-game is-${p.game}`}>{GAME(p.game)}</span></span>
+      <small className="v3-pr-tile-meta">{DAY_LABEL[dayOf(p.start)].toLowerCase()} {hm(p.start)}{p.type ? ` · ${p.type}` : ""}</small>
+      <span className="v3-pr-tile-mid"><Logo src={p.logo1} name={p.team1} big /><b>{Math.round(p.p1 * 100)} : {100 - Math.round(p.p1 * 100)}</b><Logo src={p.logo2} name={p.team2} big /></span>
+      <span className="v3-pr-tile-names"><em className={side === 1 ? "is-pick" : ""}>{p.team1}</em><em className={side === 2 ? "is-pick" : ""}>{p.team2}</em></span>
+      <i className="v3-pr-bar" aria-hidden="true"><i style={{ width: `${Math.round(p.p1 * 100)}%` }} /></i>
+      {b && b.c != null && p.verdict !== "none" ? <span className="v3-pr-tile-foot"><small><b>{b.label.replace(` ${p.team1}`, "").replace(` ${p.team2}`, "")}</b> · {kf(b.c)}</small>{b.edge != null && <strong className={b.edge >= 0 ? "is-ok" : "is-bad"}>{sg(b.edge)}</strong>}</span>
+        : <span className="v3-pr-tile-foot"><small>кф ще немає</small></span>}
+    </button>
+  );
+}
+
+const WHY_SRC: [keyof Pick<Prediction, "market" | "elo" | "rank" | "pm" | "tg">, string, number][] = [["market", "Букмекери", 0], ["elo", "Форма (Elo)", 1], ["rank", "Рейтинг", 2], ["pm", "Polymarket", 3], ["tg", "Telegram-канали", 4]];
+
+/** The match sheet: the best decision; trust, range and stake; every bet; maps; context; where the chance comes from. */
+function MatchSheet({ p, report, onClose }: { p: Prediction | null; report: PredictionsReport | null; onClose: () => void }) {
+  const [d, setD] = useState<PredictionDetail | null>(null);
+  useEffect(() => { setD(null); if (p) fetchPrediction(p.matchId).then(setD).catch(() => setD(null)); }, [p?.matchId]);
+  if (!p) return null;
+  const b = p.best, [vl, vc] = VERDICT[p.verdict], w = report?.weights;
+  const wKey: Record<string, keyof NonNullable<typeof w>> = { market: "market", elo: "elo", rank: "rank", pm: "pm", tg: "tg" };
+  const sorted = [...p.markets].sort((x, y) => (y.edge ?? -9) - (x.edge ?? -9));
+  const move = (o: number | null, c: number | null) => o && c && Math.abs(c / o - 1) >= 0.03 ? `${kf(o)} → ${kf(c)}` : null;
+  const mv1 = move(p.open1, p.coeff1), mv2 = move(p.open2, p.coeff2);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
+        <DialogTitle className="sr-only">{p.team1} — {p.team2}</DialogTitle>
+        <DialogDescription className="v3-pr-sheet-meta">{DAY_LABEL[dayOf(p.start)]} {hm(p.start)} · {GAME(p.game)}{p.type ? ` · ${p.type}` : ""}{p.tier ? ` · тір ${p.tier}` : ""}{p.tournament ? ` · ${p.tournament}` : ""}</DialogDescription>
+        <div className="v3-pr-hero">
+          <div className="v3-pr-hero-row">
+            <span className={b?.pick === 1 ? "is-pick" : ""}><Logo src={p.logo1} name={p.team1} big /><b>{p.team1}</b>{d?.form.a.length ? <small>{d.form.a.map((x) => (x === "W" ? "В" : "П")).join("")}</small> : null}</span>
+            <span className="v3-pr-hero-p"><b>{Math.round(p.p1 * 100)} : {100 - Math.round(p.p1 * 100)}</b><small>наш шанс, %</small></span>
+            <span className={b?.pick === 2 ? "is-pick" : ""}><Logo src={p.logo2} name={p.team2} big /><b>{p.team2}</b>{d?.form.b.length ? <small>{d.form.b.map((x) => (x === "W" ? "В" : "П")).join("")}</small> : null}</span>
+          </div>
+          <i className="v3-pr-bar is-big" aria-hidden="true"><i style={{ width: `${Math.round(p.p1 * 100)}%` }} /></i>
+          {b && b.c != null && p.verdict !== "none" ? (
+            <div className={`v3-pr-verdict ${vc}`}><span><b>{p.verdict === "value" || p.verdict === "safe" ? `${vl}: ` : "Найкраще з є: "}{b.label} за кф {kf(b.c)}.</b> {p.verdict === "skip" ? p.flags.slice(-2).join(", ") || "перевага замала" : `Наш шанс ${pc(b.p)}, у кф закладено ${pc(1 / b.c)}.`}</span>{b.edge != null && <strong>{sg(b.edge)}</strong>}</div>
+          ) : <div className="v3-pr-verdict is-none"><span>Коефіцієнтів ще немає — шанс записано, щоб модель вчилась на результаті.</span></div>}
+          <div className="v3-pr-meta3">
+            <div><small>Довіра</small><span className="v3-pr-dots" aria-label={`${p.conf ?? 0} з 5`}>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < (p.conf ?? 0) ? "is-on" : ""} />)}</span><small>{p.conf ?? "—"} з 5</small></div>
+            <div><small>Точність</small><b>{p.range != null ? `± ${Math.round(p.range * 100)}%` : "—"}</b>{p.range != null && <small>{pc(Math.max(0, p.p1 - p.range))}–{pc(Math.min(1, p.p1 + p.range))}</small>}</div>
+            <div><small>Ставка</small><b>{p.stakePct ? `${String(p.stakePct).replace(".", ",")}% банку` : "—"}</b><small>{p.stakePct && report ? `${report.risk.kelly === 0.25 ? "¼" : `${Math.round(report.risk.kelly * 100)}%`} Келлі · ${(p.stake ?? 0).toLocaleString("uk-UA")}` : "не ставити"}</small></div>
+          </div>
+        </div>
+
+        {sorted.length > 0 && <div className="v3-pr-card">
+          <div className="v3-pr-mh"><b>Усі ставки на матч</b><small>шанс</small><small>кф</small><small>перевага</small></div>
+          {sorted.map((m: Market) => (
+            <div key={m.key} className={`v3-pr-mr${b?.key === m.key && m.c != null ? " is-best" : ""}`}>
+              <span><b>{m.label}{b?.key === m.key && m.c != null && <em>найкраще</em>}</b><small>{m.sub}{m.src ? ` · ${m.src === "book" ? "букмекери" : m.src === "pm" ? "Polymarket" : m.src === "azuro" ? "Azuro" : m.src}` : ""}</small></span>
+              <b>{pc(m.p)}</b>
+              <span className="v3-pr-mc">{m.c != null ? <>{kf(m.c)}<small>{pc(1 / m.c)}</small></> : <small>немає</small>}</span>
+              <b className={m.edge == null ? "" : m.edge >= 0.05 ? "is-ok" : m.edge >= 0 ? "" : "is-bad"}>{m.edge != null ? sg(m.edge) : "—"}</b>
+            </div>
+          ))}
+          <p className="v3-pr-foot">Шанси на фори, тотали й карти — з шансу виграти одну карту. Ціни — від букмекерів і Telegram-каналів.</p>
+        </div>}
+
+        <div className="v3-pr-card">
+          <div className="v3-pr-mh is-maps"><b>Карти</b><small>{p.team1}</small><small>{p.team2}</small></div>
+          {d?.maps.length ? d.maps.map((m) => (
+            <div key={m.map} className="v3-pr-mapr"><span><b>{m.map}</b><small>{m.aN + m.bN} карт за 3 міс.</small></span><b className={(m.a ?? 0) > (m.b ?? 0) ? "is-a" : ""}>{m.a != null ? `${m.a}%` : "—"}</b><b className={(m.b ?? 0) > (m.a ?? 0) ? "is-b" : ""}>{m.b != null ? `${m.b}%` : "—"}</b></div>
+          )) : <p className="v3-pr-foot">{d ? "Даних про карти цих команд ще мало — вони додаються з кожним зіграним матчем." : "Завантажуємо…"}</p>}
+        </div>
+
+        {(d || mv1 || mv2) && <div className="v3-pr-card v3-pr-ctx"><b>Контекст</b><div>
+          {d?.tired.a && <span className="is-warn">{p.team1} грали вчора</span>}
+          {d?.tired.b && <span className="is-warn">{p.team2} грали вчора</span>}
+          {d && !d.tired.a && !d.tired.b && <span className="is-ok">Обидві команди відпочили</span>}
+          {mv1 && <span className="is-warn">Кф {p.team1} {mv1}</span>}
+          {mv2 && <span className="is-warn">Кф {p.team2} {mv2}</span>}
+          {p.flags.filter((f) => !/лімітом|довіра|BO1 вимкнено/.test(f)).map((f) => <span key={f}>{f}</span>)}
+        </div></div>}
+
+        <div className="v3-pr-card">
+          <div className="v3-pr-mh is-src"><b>З чого шанс</b><small>{p.team1}</small><small>{p.team2}</small><small>вага</small></div>
+          {WHY_SRC.filter(([k]) => p[k] != null).map(([k, l]) => (
+            <div key={k} className="v3-pr-sr"><b>{l}</b><b className="is-a">{pc(p[k])}</b><b className="is-b">{pc(1 - (p[k] as number))}</b><small>{w ? Math.round((w[wKey[k]] || 0) * 100) : "—"}</small></div>
+          ))}
+          <div className="v3-pr-sr is-sum"><b>Разом</b><b className="is-a">{pc(p.p1)}</b><b className="is-b">{pc(1 - p.p1)}</b><small>—</small></div>
+          {Math.abs(p.firstP1 - p.p1) >= 0.01 && <p className="v3-pr-foot">Перша оцінка — {pc(p.firstP1)}, зараз {pc(p.p1)}.</p>}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** «Звідки дані»: how many matches each price source and each strength source covers. */
+function SourcesSheet({ r, onClose }: { r: PredictionsReport; onClose: () => void }) {
+  const u = r.upcoming, n = (f: (p: Prediction) => boolean) => u.filter(f).length;
+  const tgN = n((p) => p.markets.some((m) => m.src?.startsWith("Telegram")) || p.tg != null);
+  const rows: [string, string, string, number][] = [
+    [n((p) => p.priceSrc === "book") ? "ok" : "bad", "Букмекери (OddsPapi)", "Переможець матчу", n((p) => p.priceSrc === "book")],
+    [n((p) => p.pm != null) ? "ok" : "n", "Polymarket", "Ринок прогнозів · кожні 15 хв", n((p) => p.pm != null)],
+    [tgN ? "ok" : "n", "Telegram-канали", "Медіана кф із постів і квитків — і на фори, тотали, карти", tgN],
+    [n((p) => p.priceSrc === "azuro") ? "ok" : "n", "Azuro", "Блокчейн-букмекер", n((p) => p.priceSrc === "azuro")],
+  ];
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
+        <DialogTitle>Звідки дані</DialogTitle>
+        <DialogDescription>Без ціни модель лише записує шанс, вердикту не дає. Що більше джерел — то більше матчів отримають «Вигідний» чи «Надійний».</DialogDescription>
+        <div className="v3-pr-card"><b className="v3-pr-ch">Ціни · {n((p) => p.markets.some((m) => m.c != null))} з {u.length} матчів</b>
+          {rows.map(([t, l, s, c]) => <div key={l} className="v3-pr-srcr"><i className={`is-${t}`} /><span><b>{l}</b><small>{s}</small></span><b>{c}</b></div>)}</div>
+        <div className="v3-pr-card"><b className="v3-pr-ch">Сила команд</b>
+          <div className="v3-pr-srcr"><i className={n((p) => p.elo != null) > u.length / 2 ? "is-ok" : "is-warn"} /><span><b>Форма (Elo)</b><small>Історія наших матчів · потрібно 5+ ігор на команду</small></span><b>{n((p) => p.elo != null)} з {u.length}</b></div>
+          <div className="v3-pr-srcr"><i className={n((p) => p.rank != null) ? "is-ok" : "is-warn"} /><span><b>Рейтинг</b><small>HLTV для CS2 · наш рейтинг для Dota 2</small></span><b>{n((p) => p.rank != null)} з {u.length}</b></div></div>
+        <div className="v3-pr-tip"><b>Що покращить модель</b><span>Історія Dota за 2 роки з OpenDota й CS2 з Liquipedia — Elo стане точним одразу, а не через місяць.</span></div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** «Ризик і банк»: the bank, the part of Kelly, the caps, the protections. */
+function RiskSheet({ risk, onClose, onSaved }: { risk: Risk; onClose: () => void; onSaved: () => void }) {
+  const online = useOnline();
+  const [f, setF] = useState<Risk>(risk);
+  const [busy, setBusy] = useState(false);
+  const set = <K extends keyof Risk>(k: K, v: Risk[K]) => setF((x) => ({ ...x, [k]: v }));
+  const numF = (k: "bank" | "maxPct" | "minEdge" | "perDay", l: string, sub: string, suf: string) => (
+    <label className="v3-pr-fld"><span><b>{l}</b><small>{sub}</small></span><span className="v3-pr-in"><input inputMode="decimal" value={String(f[k])} onChange={(e) => set(k, Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || 0)} aria-label={l} />{suf && <em>{suf}</em>}</span></label>
+  );
+  const tog = (k: "noBo1" | "noAgainstMove", l: string, sub: string) => (
+    <label className="v3-pr-fld"><span><b>{l}</b><small>{sub}</small></span><input type="checkbox" role="switch" className="v3-pr-sw" checked={f[k]} onChange={(e) => set(k, e.target.checked)} /></label>
+  );
+  const save = async () => {
+    setBusy(true);
+    try { await saveRisk(f); toast.success("Збережено — вердикти перерахуються протягом 10 хв"); onSaved(); onClose(); }
+    catch (e) { toast.error(`Не вдалося зберегти: ${(e as Error).message}`); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
+        <DialogTitle>Ризик і банк</DialogTitle>
+        <DialogDescription>Модель радить, скільки ставити, і відсікає все, що не проходить ці межі.</DialogDescription>
+        <div className="v3-pr-card"><b className="v3-pr-ch">Банк</b>
+          {numF("bank", "Банк", "від нього рахується розмір ставки", "")}
+          <label className="v3-pr-fld"><span><b>Частка Келлі</b><small>повний Келлі занадто ризиковий</small></span>
+            <span className="v3-pr-seg" role="group" aria-label="Частка Келлі">{[0.1, 0.25, 0.5].map((k) => <button key={k} type="button" className={f.kelly === k ? "is-on" : ""} aria-pressed={f.kelly === k} onClick={() => set("kelly", k)}>{k === 0.25 ? "¼" : k === 0.5 ? "½" : "⅒"}</button>)}</span></label>
+          {numF("maxPct", "Макс. на одну ставку", "навіть за великої переваги", "%")}</div>
+        <div className="v3-pr-card"><b className="v3-pr-ch">Що показувати</b>
+          {numF("minEdge", "Мін. перевага", "для BO1 і тіру C/D — вдвічі більше", "%")}
+          <label className="v3-pr-fld"><span><b>Мін. довіра</b><small>з 5</small></span>
+            <span className="v3-pr-seg" role="group" aria-label="Мінімальна довіра">{[1, 2, 3, 4, 5].map((k) => <button key={k} type="button" className={f.minConf === k ? "is-on" : ""} aria-pressed={f.minConf === k} onClick={() => set("minConf", k)}>{k}</button>)}</span></label>
+          {numF("perDay", "Ставок на день", "найкращі за перевагою", "")}</div>
+        <div className="v3-pr-card"><b className="v3-pr-ch">Захист</b>
+          {tog("noBo1", "Без BO1", "одна карта — багато випадковості")}
+          {tog("noAgainstMove", "Не проти руху кф", "кф на нашу сторону росте — ринок іде від нас")}
+          <p className="v3-pr-foot">Одна ставка на матч — завжди: модель показує лише найкращу.</p></div>
+        <button type="button" className="v3-pr-save" disabled={!online || busy} onClick={save}>{busy ? "Зберігаємо…" : "Зберегти"}</button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Report({ r }: { r: PredictionsReport }) {
+  const v = r.byVerdict.value, s = r.byVerdict.safe;
+  return (
+    <div className="v3-pr-report">
+      <div className="v3-pr-card v3-pr-pad"><div className="v3-pr-rh"><b>Чи бачимо ми раніше за ринок</b><small>CLV</small></div>
+        {r.clv ? <><div className="v3-pr-clv"><strong className={r.clv.better >= 50 ? "is-ok" : "is-bad"}>{r.clv.better}%</strong><span>наших ставок мали кф кращий за фінальний · у середньому <b className={r.clv.avg >= 0 ? "is-ok" : "is-bad"}>{r.clv.avg >= 0 ? "+" : "−"}{Math.abs(r.clv.avg).toString().replace(".", ",")}%</b></span></div>
+          <i className="v3-pr-bar is-clv" aria-hidden="true"><i style={{ width: `${r.clv.better}%` }} /></i></> : <p className="v3-pr-foot">Ще немає зіграних рекомендацій з ціною на закритті.</p>}
+        <p className="v3-pr-foot">Найнадійніша ознака, що модель справді бачить перевагу: показує себе вже на 50 матчах, коли прибуток ще випадковий.</p></div>
+      <div className="v3-pr-two">
+        {([["Вигідні", v, TrendingUp], ["Надійні", s, ShieldCheck]] as const).map(([l, x, Ic]) => (
+          <div key={l} className="v3-pr-card v3-pr-pad v3-pr-kpi"><span><Ic size={15} aria-hidden="true" />{l}</span>
+            <strong className={x?.roi != null ? (x.roi >= 0 ? "is-ok" : "is-bad") : ""}>{x?.roi != null ? `${x.roi >= 0 ? "+" : "−"}${Math.abs(x.roi)}%` : "—"}</strong>
+            <small>{x ? `${x.n} ${plural(x.n, "матч", "матчі", "матчів")} · вінрейт ${x.winrate}%` : "ще немає зіграних"}</small></div>
+        ))}
+      </div>
+      <div className="v3-pr-card v3-pr-pad"><b>Чи збуваються наші відсотки</b><span className="v3-pr-note">Фаворит за нашою оцінкою — як часто він справді вигравав (· скільки матчів)</span>
+        <div className="v3-pr-cal">{r.calibration.map((b) => (
+          <span key={b.from} className="v3-pr-calr"><small>{b.from}–{b.to}%</small>
+            <span className="v3-pr-calb" aria-hidden="true">{b.won != null && <i className={b.said != null && Math.abs(b.won - b.said) > 6 ? "is-off" : ""} style={{ width: `${b.won}%` }} />}{b.said != null && <em style={{ left: `${b.said}%` }} />}</span>
+            <span><b>{b.n ? `${b.won}%` : "—"}</b> <small>· {b.n}</small></span></span>
+        ))}</div>
+        <span className="v3-pr-legend"><span><em />що ми казали</span><span><i />як вийшло</span><span><i className="is-off" />розходиться</span></span></div>
+      <div className="v3-pr-card v3-pr-pad"><b>Розбір програшів</b>
+        <div className="v3-pr-two is-tight"><div className="v3-pr-miss"><b>{r.misses.unlucky}</b><small>невезіння — ціна була кращою за фінальну</small></div><div className="v3-pr-miss is-warn"><b>{r.misses.wrong}</b><small>модель помилилась — кф пішов проти нас</small></div></div></div>
+      <div className="v3-pr-card v3-pr-pad"><div className="v3-pr-rh"><b>Точність</b><small>менше — краще</small></div>
+        <div className="v3-pr-two is-tight"><div className="v3-pr-acc"><small>Наша помилка</small><b>{r.brier ?? "—"}</b></div><div className="v3-pr-acc"><small>Букмекерів</small><b>{r.brierMarket ?? "—"}</b></div></div></div>
+      <div className="v3-pr-card v3-pr-pad"><b>Кому модель довіряє</b>
+        <span className="v3-pr-w">{([["market", "Букмекери"], ["elo", "Форма"], ["rank", "Рейтинг"], ["pm", "Polymarket"], ["tg", "Telegram"]] as const).map(([k, l]) => <span key={k}><small>{l}</small><b>{Math.round((r.weights[k] || 0) * 100)}</b></span>)}</span>
+        <span className="v3-pr-note">{r.learned ? "Ваги підібрані за результатами зіграних матчів (оновлюються раз на 6 год)." : `Стартові ваги. Після ${LEARN_AFTER} зіграних матчів модель підбере їх сама: джерело, що влучало частіше, важитиме більше.`}</span></div>
+      {r.last.length > 0 && <div className="v3-pr-card"><div className="v3-pr-rh v3-pr-padh"><b>Останні зіграні</b><small>в одиницях ставки</small></div>
+        {r.last.map((x) => <div key={x.matchId} className="v3-pr-last"><span className={x.won ? "is-ok" : "is-bad"}>{x.won ? <Check size={13} strokeWidth={2.6} /> : <X size={13} strokeWidth={2.6} />}</span>
+          <span><b>{x.team1} — {x.team2}</b><small>{new Date(x.start).toLocaleDateString("uk-UA", { day: "numeric", month: "short" })} · {x.verdict === "safe" ? "Надійний" : "Вигідний"} · {x.label} за {kf(x.coeff)}</small></span>
+          <b className={x.won ? "is-ok" : "is-bad"}>{x.won ? `+${kf((x.coeff ?? 1) - 1)}` : "−1"}</b></div>)}</div>}
+    </div>
+  );
+}
+
+export default function Predictor() {
+  const online = useOnline();
+  const [r, setR] = useState<PredictionsReport | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<Tab>("value");
+  const [day, setDay] = useState<Day>("today");
+  const [game, setGame] = useState<"all" | "cs2" | "dota2">("all");
+  const [filtOpen, setFiltOpen] = useState(false);
+  const [view, setView] = useState<"list" | "grid">(() => { try { return localStorage.getItem(VIEW_KEY) === "grid" ? "grid" : "list"; } catch { return "list"; } });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [srcOpen, setSrcOpen] = useState(false);
+  const [riskOpen, setRiskOpen] = useState(false);
+  const load = async () => { setBusy(true); try { setR(await fetchPredictions()); setErr(""); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); } };
+  useEffect(() => { void load(); }, []);
+  const pickView = (v: "list" | "grid") => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
+
+  const inTab = useMemo(() => {
+    const u = (r?.upcoming || []).filter((p) => game === "all" || p.game === game);
+    return tab === "value" ? u.filter((p) => p.verdict === "value") : tab === "safe" ? u.filter((p) => p.verdict === "safe") : u;
+  }, [r, tab, game]);
+  const dayN = (d: Day) => inTab.filter((p) => dayOf(p.start) === d).length;
+  const list = useMemo(() => {
+    const xs = inTab.filter((p) => dayOf(p.start) === day);
+    return tab === "value" ? [...xs].sort((a, b) => (b.best?.edge ?? 0) - (a.best?.edge ?? 0)) : [...xs].sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  }, [inTab, day, tab]);
+  const count = (v: Prediction["verdict"]) => (r?.upcoming || []).filter((p) => (game === "all" || p.game === game) && p.verdict === v).length;
+  const priced = (r?.upcoming || []).filter((p) => p.markets.some((m) => m.c != null)).length;
+  const open = r?.upcoming.find((p) => p.matchId === openId) ?? null;
+  const tabs: [Tab, string, number | null][] = [["value", "Вигідні", r ? count("value") : null], ["safe", "Надійні", r ? count("safe") : null], ["all", "Усі", r ? r.upcoming.filter((p) => game === "all" || p.game === game).length : null], ["report", "Звіт", null]];
+
+  return (
+    <div className="v3-page v3-pay v3-pr">
+      <section className="v3-hero v3-hero-row">
+        <div>
+          <h1 className="v3-title">Предиктор</h1>
+          <p className="v3-subtitle">{r ? `${r.upcoming.length} ${plural(r.upcoming.length, "матч", "матчі", "матчів")} на 48 год · зіграно ${r.settled}` : "Завантаження…"}</p>
+        </div>
+        <div className="v3-chips">
+          <button type="button" className="v3-chip v3-pr-ic" disabled={!r} onClick={() => setRiskOpen(true)} aria-label="Ризик і банк"><SlidersHorizontal size={16} aria-hidden="true" /></button>
+          <button type="button" className={`v3-chip v3-pr-ic${busy ? " is-busy" : ""}`} disabled={!online || busy} onClick={() => void load()} aria-label="Оновити"><RefreshCw size={15} aria-hidden="true" /></button>
+        </div>
+      </section>
+
+      {err && !r ? <div className="v3-dcard v3-uerror" role="alert"><span className="v3-uerror-ico" aria-hidden="true">!</span><strong>Не вдалося завантажити</strong><code className="v3-uerror-code">{err}</code></div> : <>
+        <section className="v3-pr-tiles" aria-label="Підсумки">
+          <button type="button" className="v3-pr-tile1 is-blue" onClick={() => setTab("report")}>
+            <span>Навчання</span><b>{r ? Math.min(r.settled, LEARN_AFTER) : "…"}<small> / {LEARN_AFTER}</small></b>
+            <small>{r && r.settled >= LEARN_AFTER ? "модель перевірена результатами" : "зіграних матчів · дивіться, не ставте"}</small>
+          </button>
+          <button type="button" className="v3-pr-tile1" onClick={() => r && setSrcOpen(true)}>
+            <span>Ціни</span><b>{r ? priced : "…"}<small> з {r?.upcoming.length ?? "…"}</small></b>
+            <small>{r ? [r.upcoming.some((p) => p.priceSrc === "book") && "букмекери", r.upcoming.some((p) => p.pm != null) && "Polymarket", r.upcoming.some((p) => p.markets.some((m) => m.src?.startsWith("Telegram"))) && "Telegram"].filter(Boolean).join(", ") || "джерел цін зараз немає" : "…"}</small>
+          </button>
+        </section>
+
+        <div className="v3-pay-tabs v3-mx-tabs v3-pr-tabs" role="tablist" aria-label="Розділи">
+          <PillTrack active={tab} />
+          {tabs.map(([k, l, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`v3-pay-tab${tab === k ? " is-on" : ""}`} onClick={() => setTab(k)}><span>{l}{n != null ? ` · ${n}` : ""}</span></button>)}
+        </div>
+
+        {tab !== "report" && <div className="v3-pr-bar2">
+          <div className="v3-pr-days" role="group" aria-label="День">{(["today", "tomorrow", "later"] as Day[]).map((d) => <button key={d} type="button" className={day === d ? "is-on" : ""} aria-pressed={day === d} onClick={() => setDay(d)}>{DAY_LABEL[d]}{r && <b>{dayN(d)}</b>}</button>)}</div>
+          <button type="button" className={`v3-pr-fbtn${game !== "all" ? " is-on" : ""}`} aria-label="Фільтр: гра" aria-haspopup="dialog" onClick={() => setFiltOpen(true)}><Filter size={16} aria-hidden="true" /></button>
+          <div className="v3-pr-view" role="group" aria-label="Вигляд"><button type="button" className={view === "list" ? "is-on" : ""} aria-pressed={view === "list"} aria-label="Списком" onClick={() => pickView("list")}><List size={15} aria-hidden="true" /></button><button type="button" className={view === "grid" ? "is-on" : ""} aria-pressed={view === "grid"} aria-label="Картками" onClick={() => pickView("grid")}><LayoutGrid size={15} aria-hidden="true" /></button></div>
+        </div>}
+
+        {!r ? <div className="v3-pr-list" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="v3-pr-card v3-pr-pad is-skel"><span className="v3-skel v3-skel-light" /><span className="v3-skel v3-skel-light" /></div>)}</div>
+          : tab === "report" ? <Report r={r} />
+          : <>
+            {tab !== "all" && list.length > 0 && <p className="v3-pr-hint">{tab === "value" ? "Для кожного матчу модель перебирає всі ставки — перемогу, фори, тотали, карти — і показує найкращу. Вигідна — коли наш шанс вищий, ніж закладено в кф." : "Явний фаворит (70%+) за чесною ціною: без BO1, низького тіру й різкого руху кф. Це менший ризик, а не прибуток сам по собі."}</p>}
+            {!list.length ? (
+              <div className="v3-pr-card v3-pr-empty"><span aria-hidden="true"><Target size={22} /></span>
+                <strong>{tab === "value" ? "Вигідних матчів зараз немає" : tab === "safe" ? "Надійних матчів зараз немає" : `${DAY_LABEL[day]} матчів немає`}</strong>
+                <span>{tab === "all" ? "Прогнози з’являються, коли в стрічці є матчі на найближчі 48 год." : "Це нормально: модель відсікає матчі з ризиком і ті, де коефіцієнт не платить за шанс. Оновлюємо кожні 10 хв."}</span>
+                {tab !== "all" && <button type="button" className="v3-pr-save is-inline" onClick={() => setTab("all")}>Дивитись усі {r.upcoming.length}</button>}
+              </div>
+            ) : view === "grid" ? <div className="v3-pr-grid">{list.map((p) => <Tile key={p.matchId} p={p} onOpen={() => setOpenId(p.matchId)} />)}</div>
+              : <div className="v3-pr-card v3-pr-day"><div className="v3-pr-dh"><b>{DAY_LABEL[day]}</b><small>{list.length} {plural(list.length, "матч", "матчі", "матчів")}</small></div>{list.map((p) => <Row key={p.matchId} p={p} onOpen={() => setOpenId(p.matchId)} />)}</div>}
+          </>}
+      </>}
+
+      {open && <MatchSheet p={open} report={r} onClose={() => setOpenId(null)} />}
+      {srcOpen && r && <SourcesSheet r={r} onClose={() => setSrcOpen(false)} />}
+      {riskOpen && r && <RiskSheet risk={r.risk} onClose={() => setRiskOpen(false)} onSaved={() => void load()} />}
+      <Dialog open={filtOpen} onOpenChange={setFiltOpen}>
+        <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
+          <DialogTitle>Гра</DialogTitle>
+          <DialogDescription className="sr-only">Які матчі показувати</DialogDescription>
+          <div className="v3-pr-card">{(["all", "cs2", "dota2"] as const).map((g) => <button key={g} type="button" className={`v3-pr-opt${game === g ? " is-on" : ""}`} onClick={() => { setGame(g); setFiltOpen(false); }}><span>{g === "all" ? "Усі ігри" : GAME(g)}</span>{game === g ? <Check size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</button>)}</div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

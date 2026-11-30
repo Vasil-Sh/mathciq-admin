@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Activity, BarChart3, Bell, Bot, CalendarDays, ChevronDown, ChevronRight, CircleDollarSign, CreditCard, FileText, Gamepad2, Gift, Hand, History, Image, LayoutDashboard, List, Megaphone, MessageCircle, Receipt, Send, Settings2, Smartphone, Bug, Tag, UserCog, Users, LogOut } from "lucide-react";
+import { Activity, BarChart3, Bell, Bot, CalendarDays, ChevronDown, ChevronRight, CircleDollarSign, CreditCard, FileText, Gamepad2, Gift, Hand, History, Image, LayoutDashboard, List, Megaphone, MessageCircle, Receipt, Send, Settings2, Target, Smartphone, Bug, Tag, UserCog, Users, LogOut } from "lucide-react";
 import UserAvatar from "@/components/UserAvatar";
 import { useMatchCounts } from "@/lib/navCounts";
 import { TAB_OPTIONS, useTabs } from "@/lib/tabbar";
@@ -23,6 +23,7 @@ const ITEMS: Item[] = [
   { label: "Реклама", to: "/banners", icon: Megaphone, group: "ads", subs: ([["banners", "Банери", Image], ["telegram", "Telegram-групи", Send], ["bookmakers", "Букмекери", Hand], ["stats", "Статистика", BarChart3]] as [string, string, typeof Users][]).map(([k, l, icon]) => ({ key: k, label: l, icon, to: k === "banners" ? "/banners" : `/banners?tab=${k}` })) },
   { label: "Матчі", to: "/matches", icon: Gamepad2, group: "matches", subs: ([["matches", "Матчі", CalendarDays], ["parsers", "Парсери", Activity], ["manual", "Додані вручну", List], ["teams", "Команди", Users]] as [string, string, typeof Users][]).map(([k, l, icon]) => ({ key: k, label: l, icon, to: k === "matches" ? "/matches" : `/matches?tab=${k}` })) },
   { label: "Telegram", to: "/telegram", icon: Send },
+  { label: "Предиктор", to: "/predictor", icon: Target },
 ];
 
 /**
