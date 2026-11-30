@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronRight, Filter, LayoutGrid, List, RefreshCw, ShieldCheck, SlidersHorizontal, Target, TrendingUp, X } from "lucide-react";
+import { Check, Filter, LayoutGrid, List, RefreshCw, ShieldCheck, SlidersHorizontal, Target, TrendingUp, X } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -47,14 +47,26 @@ function Row({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
 }
 
 /** A card of the cards view: verdict and game, the chance between the logos, the best bet and its edge. */
+/** The likeliest series score from the map chance: BO3 → 2:0 / 2:1 / 1:2 / 0:2; BO1 → 1:0 / 0:1; otherwise the favourite's side. */
+function likelyScore(p: Prediction): string {
+  const m = (k: string) => p.markets.find((x) => x.key === k)?.p;
+  const w1 = m("win1") ?? p.p1, a20 = m("m2-0:1"), b20 = m("m2-0:2");
+  if (a20 != null && b20 != null) {
+    const opts: [string, number][] = [["2 : 0", a20], ["2 : 1", w1 - a20], ["1 : 2", 1 - w1 - b20], ["0 : 2", b20]];
+    return opts.sort((x, y) => y[1] - x[1])[0][0];
+  }
+  return w1 >= 0.5 ? "1 : 0" : "0 : 1";
+}
+
 function Tile({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
   const [vl, vc] = VERDICT[p.verdict], b = p.best, side = b?.pick ?? null;
   return (
     <button type="button" className="v3-pr-tile" onClick={onOpen}>
       <span className="v3-pr-tile-top"><span className={`v3-pr-v ${vc}`}>{vl}</span><span className={`v3-pr-game is-${p.game}`}>{GAME(p.game)}</span></span>
       <small className="v3-pr-tile-meta">{DAY_LABEL[dayOf(p.start)].toLowerCase()} {hm(p.start)}{p.type ? ` · ${p.type}` : ""}</small>
-      <span className="v3-pr-tile-mid"><Logo src={p.logo1} name={p.team1} big /><b>{Math.round(p.p1 * 100)} : {100 - Math.round(p.p1 * 100)}</b><Logo src={p.logo2} name={p.team2} big /></span>
+      <span className="v3-pr-tile-mid"><Logo src={p.logo1} name={p.team1} big /><span className="v3-pr-tile-score"><b>{likelyScore(p)}</b><small>прогноз</small></span><Logo src={p.logo2} name={p.team2} big /></span>
       <span className="v3-pr-tile-names"><em className={side === 1 ? "is-pick" : ""}>{p.team1}</em><em className={side === 2 ? "is-pick" : ""}>{p.team2}</em></span>
+      <span className="v3-pr-tile-pct"><b>{Math.round(p.p1 * 100)}%</b><b>{100 - Math.round(p.p1 * 100)}%</b></span>
       <i className="v3-pr-bar" aria-hidden="true"><i style={{ width: `${Math.round(p.p1 * 100)}%` }} /></i>
       {b && b.c != null && p.verdict !== "none" ? <span className="v3-pr-tile-foot"><small><b>{b.label.replace(` ${p.team1}`, "").replace(` ${p.team2}`, "")}</b> · {kf(b.c)}</small>{b.edge != null && <strong className={b.edge >= 0 ? "is-ok" : "is-bad"}>{sg(b.edge)}</strong>}</span>
         : <span className="v3-pr-tile-foot"><small>кф ще немає</small></span>}
@@ -335,7 +347,7 @@ export default function Predictor() {
         <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
           <DialogTitle>Гра</DialogTitle>
           <DialogDescription className="sr-only">Які матчі показувати</DialogDescription>
-          <div className="v3-pr-card">{(["all", "cs2", "dota2"] as const).map((g) => <button key={g} type="button" className={`v3-pr-opt${game === g ? " is-on" : ""}`} onClick={() => { setGame(g); setFiltOpen(false); }}><span>{g === "all" ? "Усі ігри" : GAME(g)}</span>{game === g ? <Check size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}</button>)}</div>
+          <div className="v3-pr-card">{(["all", "cs2", "dota2"] as const).map((g) => <button key={g} type="button" className={`v3-pr-opt${game === g ? " is-on" : ""}`} onClick={() => { setGame(g); setFiltOpen(false); }}><span>{g === "all" ? "Усі ігри" : GAME(g)}</span>{game === g && <Check size={18} aria-hidden="true" />}</button>)}</div>
         </DialogContent>
       </Dialog>
     </div>
