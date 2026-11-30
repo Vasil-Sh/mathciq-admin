@@ -37,8 +37,8 @@ function Row({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
     <button type="button" className="v3-pr-row" onClick={onOpen}>
       <span className="v3-pr-time"><b>{hm(p.start)}</b><small>{GAME(p.game)}</small></span>
       <span className="v3-pr-teams">
-        <span className={side === 1 ? "is-pick" : ""}><Logo src={p.logo1} name={p.team1} /><em>{p.team1}</em></span><b className={side === 1 ? "is-pick" : ""}>{pc(p.p1)}</b>
-        <span className={side === 2 ? "is-pick" : ""}><Logo src={p.logo2} name={p.team2} /><em>{p.team2}</em></span><b className={side === 2 ? "is-pick" : ""}>{pc(1 - p.p1)}</b>
+        <span className={side === 1 ? "is-pick" : ""}><Logo src={p.logo1} name={p.team1} /><em>{p.team1}</em></span><b className="is-t1">{pc(p.p1)}</b>
+        <span className={side === 2 ? "is-pick" : ""}><Logo src={p.logo2} name={p.team2} /><em>{p.team2}</em></span><b className="is-t2">{pc(1 - p.p1)}</b>
       </span>
       <span className="v3-pr-vcol"><span className={`v3-pr-v ${vc}`}>{vl}</span>{b?.edge != null && p.verdict !== "none" && <small className={b.edge >= 0 ? "is-ok" : "is-bad"}>{sg(b.edge)}</small>}</span>
       {b && b.c != null && p.verdict !== "none" && <span className={`v3-pr-best ${vc}`}><Target size={13} strokeWidth={2.2} aria-hidden="true" /><span><b>{b.label}</b> · кф {kf(b.c)}</span></span>}
@@ -55,7 +55,24 @@ function likelyScore(p: Prediction): string {
     const opts: [string, number][] = [["2 : 0", a20], ["2 : 1", w1 - a20], ["1 : 2", 1 - w1 - b20], ["0 : 2", b20]];
     return opts.sort((x, y) => y[1] - x[1])[0][0];
   }
+  const bo = Number(/BO(\d)/i.exec(p.type || "")?.[1] || 0);
+  if (bo === 3 || bo === 5) {
+    // one-map chance q that gives the series chance w1 (BO3: q²(3−2q)), then the likeliest final score
+    const need = (bo + 1) / 2, series = (q: number) => { let t = 0; for (let k = 0; k < need; k++) t += binom(need - 1 + k, k) * q ** need * (1 - q) ** k; return t; };
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (series(mid) < w1) lo = mid; else hi = mid; }
+    const q = (lo + hi) / 2, opts: [string, number][] = [];
+    for (let k = 0; k < need; k++) { opts.push([`${need} : ${k}`, binom(need - 1 + k, k) * q ** need * (1 - q) ** k]); opts.push([`${k} : ${need}`, binom(need - 1 + k, k) * (1 - q) ** need * q ** k]); }
+    // a tie goes to the closer score (2:1 rather than 2:0) on the favourite's side
+    return opts.sort((x, y) => y[1] - x[1] || (w1 >= 0.5 ? x[0].localeCompare(y[0]) : y[0].localeCompare(x[0])))[0][0];
+  }
   return w1 >= 0.5 ? "1 : 0" : "0 : 1";
+}
+const binom = (n: number, k: number) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i; return r; };
+/** Team one's and team two's chance as on «Ставки»: green and red parts with the % at both ends. */
+function Split({ p1 }: { p1: number }) {
+  const a = Math.round(p1 * 100);
+  return <span className="v3-pr-wl" aria-label={`${a}% проти ${100 - a}%`}><small className="is-w">{a}%</small><span className="v3-pr-wlb">{a > 0 && <span style={{ width: `${a}%` }} />}{a < 100 && <i />}</span><small className="is-l">{100 - a}%</small></span>;
 }
 
 function Tile({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
@@ -66,8 +83,7 @@ function Tile({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
       <small className="v3-pr-tile-meta">{DAY_LABEL[dayOf(p.start)].toLowerCase()} {hm(p.start)}{p.type ? ` · ${p.type}` : ""}</small>
       <span className="v3-pr-tile-mid"><Logo src={p.logo1} name={p.team1} big /><span className="v3-pr-tile-score"><b>{likelyScore(p)}</b><small>прогноз</small></span><Logo src={p.logo2} name={p.team2} big /></span>
       <span className="v3-pr-tile-names"><em className={side === 1 ? "is-pick" : ""}>{p.team1}</em><em className={side === 2 ? "is-pick" : ""}>{p.team2}</em></span>
-      <span className="v3-pr-tile-pct"><b>{Math.round(p.p1 * 100)}%</b><b>{100 - Math.round(p.p1 * 100)}%</b></span>
-      <i className="v3-pr-bar" aria-hidden="true"><i style={{ width: `${Math.round(p.p1 * 100)}%` }} /></i>
+      <Split p1={p.p1} />
       {b && b.c != null && p.verdict !== "none" ? <span className="v3-pr-tile-foot"><small><b>{b.label.replace(` ${p.team1}`, "").replace(` ${p.team2}`, "")}</b> · {kf(b.c)}</small>{b.edge != null && <strong className={b.edge >= 0 ? "is-ok" : "is-bad"}>{sg(b.edge)}</strong>}</span>
         : <span className="v3-pr-tile-foot"><small>кф ще немає</small></span>}
     </button>

@@ -246,3 +246,20 @@
   .v3-pr-sheet { left: 50% !important; right: auto !important; width: min(560px, 100vw) !important; transform: translateX(-50%) !important; }
 }
 .v3-pr-fld .v3-pr-seg + .v3-pr-in { min-width: 0; max-width: 104px; }
+/* names stay black; team one's chance green, team two's red (as «Ставки») */
+.v3-pr-teams > span.is-pick em, .v3-pr-tile-names em.is-pick, .v3-pr-hero-row > span.is-pick > b { color: #11151c; }
+.v3-pr-teams > b.is-t1 { color: #2fa866; }
+.v3-pr-teams > b.is-t2 { color: #d9564a; }
+.v3-pr-bar { gap: 3px; background: none; overflow: visible; }
+.v3-pr-bar > i { border-radius: 999px; background: #2fa866; }
+.v3-pr-bar::after { content: ""; flex: 1; border-radius: 999px; background: #ec6b5c; }
+.v3-pr-bar.is-clv::after { display: none; }
+.v3-pr-wl { display: flex; align-items: center; gap: 6px; }
+.v3-pr-wl > small { flex-shrink: 0; min-width: 26px; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.v3-pr-wl > small.is-w { color: #2fa866; }
+.v3-pr-wl > small.is-l { color: #d9564a; text-align: right; }
+.v3-pr-wlb { display: flex; flex: 1; min-width: 0; height: 6px; gap: 3px; }
+.v3-pr-wlb > span { flex-shrink: 0; border-radius: 999px; background: #2fa866; }
+.v3-pr-wlb > i { flex: 1; border-radius: 999px; background: #ec6b5c; }
+/* skeleton cards apart, not touching corner to corner */
+.v3-pr-list:has(> .is-skel) { gap: 8px; }
