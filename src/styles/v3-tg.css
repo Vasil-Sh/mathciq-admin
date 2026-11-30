@@ -757,3 +757,4 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-slips li.is-nosum .is-why, .v3-tgw-slr.is-nosum .is-why { color: #8a93a2; font-weight: 500; }
 .v3-tg-nosum { display: block; color: #8a93a2; font-weight: 500; }
 .v3-tg-cur { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; color: #6b7384; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.v3-tg-usdn { font-style: normal; white-space: nowrap; color: inherit; } .v3-tg-usdn small { display: inline !important; margin: 0 !important; font-size: .7em; }

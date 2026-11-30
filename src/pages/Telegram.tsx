@@ -577,7 +577,7 @@ export default function Telegram() {
             <span>{c.status === "block" ? <small className="v3-tgw-mute">—</small> : bars(c)}</span>
             <span className="v3-tgw-num"><b>{A ? A.tips : c.tips7d}</b><small>{A && A.won + A.lost ? `${A.won}–${A.lost}` : ""}{A?.pending ? <> · <Clock size={10} aria-hidden="true" />{A.pending}</> : null}</small></span>
             <span className={`v3-tgw-num ${A?.winrate == null ? "" : A.winrate >= 55 ? "is-ok" : A.winrate < 45 ? "is-bad" : ""}`}><b>{A?.winrate != null ? `${A.winrate}%` : "—"}</b></span>
-            {(() => { const u = usdOf(c.money); return <span className={`v3-tgw-num ${m ? tone(u ?? m.profit) : ""}`}><b>{!m ? "—" : u != null ? cash(u, "USD") : cash(m.profit, m.currency)}</b>{m && u != null && !(c.money!.length === 1 && isUsd(m.currency)) ? <small>{c.money!.length === 1 ? cash(m.profit, m.currency) : `${c.money!.length} валюти`}</small> : null}</span>; })()}
+            {(() => { const u = usdOf(c.money); return <span className={`v3-tgw-num ${m ? tone(u ?? m.profit) : ""}`}><b>{!m ? "—" : u != null ? cash(u, "USD") : cash(m.profit, m.currency)}</b></span>; })()}
             <span><span className={`v3-uwt ${tg[1]}`}>{tg[1] === "is-green" && <i className="v3-tgw-dot" aria-hidden="true" />}{tg[0]}</span></span>
           </button>
         ); })}
@@ -804,7 +804,7 @@ export default function Telegram() {
                   <div><span>Прогнозів</span><b>{A ? A.tips : c.tips7d}</b></div>
                   <div><span>Розпізнано</span><b>{A?.recognized != null ? `${A.recognized}%` : "—"}</b></div>
                   <div><span>Вінрейт</span><b className={A?.winrate == null ? "" : A.winrate >= 55 ? "is-ok" : A.winrate < 45 ? "is-bad" : ""}>{A?.winrate != null ? `${A.winrate}%` : "—"}{A && A.won + A.lost ? <small> · {A.won}–{A.lost}</small> : null}</b></div>
-                  {(() => { const m = c.money?.[0], u = usdOf(c.money); return <div><span>Гроші</span><b className={m ? tone(u ?? m.profit) : ""}>{!m ? "—" : u != null ? <>{cash(u, "USD").replace(/\s\S+$/, "")}<small> $</small></> : <>{cash(m.profit, m.currency).replace(/\s\S+$/, "")}<small> {CUR[m.currency] || m.currency}{c.money!.length > 1 ? ` +${c.money!.length - 1}` : ""}</small></>}</b>{m && u != null && !(c.money!.length === 1 && isUsd(m.currency)) ? <small className="v3-tg-cur">{c.money!.length === 1 ? cash(m.profit, m.currency) : `${c.money!.length} валюти`}</small> : null}</div>; })()}
+                  {(() => { const m = c.money?.[0], u = usdOf(c.money); return <div><span>Гроші</span><b className={m ? tone(u ?? m.profit) : ""}>{!m ? "—" : u != null ? <i className="v3-tg-usdn">{cash(Math.abs(u) >= 10 ? Math.round(u) : u, "USD").replace(/\s\S+$/, "")}<small> $</small></i> : <>{cash(m.profit, m.currency).replace(/\s\S+$/, "")}<small> {CUR[m.currency] || m.currency}{c.money!.length > 1 ? ` +${c.money!.length - 1}` : ""}</small></>}</b></div>; })()}
                 </div>
                 {c.skill?.copies && <p className="v3-tg-copy">Копіює @{c.skill.copies.from} · {c.skill.copies.n} {plural(c.skill.copies.n, "прогноз", "прогнози", "прогнозів")}</p>}
                 {A && A.posts > 0 && <div className="v3-mxp-podds"><p>Усього постів {A.posts}: прогнозів {A.tips}, нерозпізнаних {A.unknown}, інфо {A.other}{A.repeats ? `, повторів ${A.repeats}` : ""}</p><small>{A.won + A.lost ? `Розраховано ${A.won + A.lost}: ${A.won} виграш · ${A.lost} програш · ROI ${pct(A.roi)}` : "Розрахованих прогнозів ще немає"}{A.pending ? ` · очікують ${A.pending}` : ""}</small></div>}
