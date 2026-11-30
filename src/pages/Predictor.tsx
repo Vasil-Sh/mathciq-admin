@@ -5,7 +5,7 @@ import PillTrack from "@/components/PillTrack";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useOnline } from "@/hooks/useMediaOnline";
 import { plural } from "@/lib/dashboardInsights";
-import { fetchPrediction, fetchPredictions, saveRisk, type Market, type Prediction, type PredictionDetail, type PredictionsReport, type Risk } from "@/lib/predictionsApi";
+import { fetchArchive, fetchPrediction, fetchPredictions, runArchive, saveRisk, type ArchiveStatus, type Market, type Prediction, type PredictionDetail, type PredictionsReport, type Risk } from "@/lib/predictionsApi";
 import "@/styles/v3-predictor.css";
 
 // «Предиктор» (design: the «Предиктор» page of the canvas) — for each match the best bet among all of them, how sure, how much;
@@ -138,19 +138,24 @@ function MatchSheet({ p, report, onClose }: { p: Prediction | null; report: Pred
         </div>}
 
         <div className="v3-pr-card">
-          <div className="v3-pr-mh is-maps"><b>Карти</b><small>{p.team1}</small><small>{p.team2}</small></div>
+          <div className="v3-pr-mh is-maps"><b>Карти й вето</b><small>{p.team1}</small><small>{p.team2}</small><small>прогноз</small></div>
           {d?.maps.length ? d.maps.map((m) => (
-            <div key={m.map} className="v3-pr-mapr"><span><b>{m.map}</b><small>{m.aN + m.bN} карт за 3 міс.</small></span><b className={(m.a ?? 0) > (m.b ?? 0) ? "is-a" : ""}>{m.a != null ? `${m.a}%` : "—"}</b><b className={(m.b ?? 0) > (m.a ?? 0) ? "is-b" : ""}>{m.b != null ? `${m.b}%` : "—"}</b></div>
-          )) : <p className="v3-pr-foot">{d ? "Даних про карти цих команд ще мало — вони додаються з кожним зіграним матчем." : "Завантажуємо…"}</p>}
+            <div key={m.map} className="v3-pr-mapr"><span><b>{m.map}</b><small>{m.aN} і {m.bN} карт за 3 міс.</small></span><b className={(m.a ?? 0) > (m.b ?? 0) ? "is-a" : ""}>{m.a != null ? `${m.a}%` : "—"}</b><b className={(m.b ?? 0) > (m.a ?? 0) ? "is-b" : ""}>{m.b != null ? `${m.b}%` : "—"}</b>
+              {m.tag ? <em className={`v3-pr-mtag ${m.tag.startsWith("пік") ? "is-pick" : m.tag.startsWith("бан") ? "is-ban" : "is-dec"}`}>{m.tag}</em> : <em />}</div>
+          )) : <p className="v3-pr-foot">{d ? (p.game === "dota2" ? "У Dota 2 одна мапа — тут лише ігри серії, вето немає." : "Даних про карти цих команд ще мало — вони додаються з історії Liquipedia.") : "Завантажуємо…"}</p>}
+          {d?.likely && d.likely.length > 1 && <p className="v3-pr-foot">Ймовірні карти: {d.likely.join(" → ")}. Пік — найкраща карта команди за 3 місяці, бан — та, яку вона майже не грає; на карті 1 шанс береться і з неї.</p>}
         </div>
 
         {(d || mv1 || mv2) && <div className="v3-pr-card v3-pr-ctx"><b>Контекст</b><div>
+          {d?.roster?.a && <span className="is-warn">{p.team1}: {d.roster.a}</span>}
+          {d?.roster?.b && <span className="is-warn">{p.team2}: {d.roster.b}</span>}
+          {d?.patch && <span className={d.patch.fresh ? "is-warn" : ""}>Патч {d.patch.name}{d.patch.fresh ? " · новий" : ""}</span>}
           {d?.tired.a && <span className="is-warn">{p.team1} грали вчора</span>}
           {d?.tired.b && <span className="is-warn">{p.team2} грали вчора</span>}
           {d && !d.tired.a && !d.tired.b && <span className="is-ok">Обидві команди відпочили</span>}
           {mv1 && <span className="is-warn">Кф {p.team1} {mv1}</span>}
           {mv2 && <span className="is-warn">Кф {p.team2} {mv2}</span>}
-          {p.flags.filter((f) => !/лімітом|довіра|BO1 вимкнено/.test(f)).map((f) => <span key={f}>{f}</span>)}
+          {p.flags.filter((f) => !/лімітом|довіра|BO1 вимкнено|грали вчора|стендін|зміна складу|новий патч/.test(f)).map((f) => <span key={f}>{f}</span>)}
         </div></div>}
 
         <div className="v3-pr-card">
@@ -184,11 +189,32 @@ function SourcesSheet({ r, onClose }: { r: PredictionsReport; onClose: () => voi
         <div className="v3-pr-card"><b className="v3-pr-ch">Ціни · {n((p) => p.markets.some((m) => m.c != null))} з {u.length} матчів</b>
           {rows.map(([t, l, s, c]) => <div key={l} className="v3-pr-srcr"><i className={`is-${t}`} /><span><b>{l}</b><small>{s}</small></span><b>{c}</b></div>)}</div>
         <div className="v3-pr-card"><b className="v3-pr-ch">Сила команд</b>
-          <div className="v3-pr-srcr"><i className={n((p) => p.elo != null) > u.length / 2 ? "is-ok" : "is-warn"} /><span><b>Форма (Elo)</b><small>Історія наших матчів · потрібно 5+ ігор на команду</small></span><b>{n((p) => p.elo != null)} з {u.length}</b></div>
+          <div className="v3-pr-srcr"><i className={n((p) => p.elo != null) > u.length / 2 ? "is-ok" : "is-warn"} /><span><b>Форма (Elo)</b><small>Наші матчі + історія за 2 роки · потрібно 5+ ігор на команду</small></span><b>{n((p) => p.elo != null)} з {u.length}</b></div>
           <div className="v3-pr-srcr"><i className={n((p) => p.rank != null) ? "is-ok" : "is-warn"} /><span><b>Рейтинг</b><small>HLTV для CS2 · наш рейтинг для Dota 2</small></span><b>{n((p) => p.rank != null)} з {u.length}</b></div></div>
-        <div className="v3-pr-tip"><b>Що покращить модель</b><span>Історія Dota за 2 роки з OpenDota й CS2 з Liquipedia — Elo стане точним одразу, а не через місяць.</span></div>
+        <HistoryCard />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** «Історія»: the long history the model learns form and maps from — how far each loader got, and a run now. */
+function HistoryCard() {
+  const online = useOnline();
+  const [a, setA] = useState<ArchiveStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => fetchArchive().then(setA).catch(() => setA(null));
+  useEffect(() => { void load(); const t = setInterval(() => void load(), 15_000); return () => clearInterval(t); }, []);
+  const since = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("uk-UA", { month: "short", year: "numeric" }) : null);
+  const run = async () => { setBusy(true); try { await runArchive(); toast.success("Завантажуємо історію", { description: "Dota — кілька хвилин, CS2 — по турніру раз на 4 хв, щоб Liquipedia не обмежила" }); setTimeout(() => void load(), 3_000); } catch (e) { toast.error("Не вдалося запустити", { description: (e as Error).message }); } finally { setBusy(false); } };
+  if (!a) return <div className="v3-pr-card"><b className="v3-pr-ch">Історія матчів</b><p className="v3-pr-foot">Завантажуємо…</p></div>;
+  const d = a.dota2, c = a.cs2;
+  return (
+    <div className="v3-pr-card"><b className="v3-pr-ch">Історія матчів{a.running ? " · вантажиться" : ""}</b>
+      <div className="v3-pr-srcr"><i className={d.error ? "is-bad" : d.done ? "is-ok" : "is-warn"} /><span><b>Dota 2 · OpenDota</b><small>{d.error ? d.error : d.done ? `2 роки завантажено${since(d.oldest) ? ` · з ${since(d.oldest)}` : ""} · нові ігри раз на 6 год` : `вантажимо назад у часі${since(d.oldest) ? ` · вже з ${since(d.oldest)}` : ""}`}</small></span><b>{d.matches.toLocaleString("uk-UA")}</b></div>
+      <div className="v3-pr-srcr"><i className={c.error ? "is-bad" : c.total && c.tournaments >= c.total ? "is-ok" : "is-warn"} /><span><b>CS2 · Liquipedia</b><small>{c.error ? c.error : `турнірів ${c.tournaments} з ${c.total || "…"} · S і A за рік, B за 4 міс. · з картами ${c.withMaps.toLocaleString("uk-UA")}`}</small></span><b>{c.matches.toLocaleString("uk-UA")}</b></div>
+      <div className="v3-pr-srcr"><i className={a.transfers30d ? "is-ok" : "is-warn"} /><span><b>Зміни складів</b><small>Liquipedia · за 30 днів · стендіни теж{a.patch ? ` · патч Dota ${a.patch.name}` : ""}</small></span><b>{a.transfers30d}</b></div>
+      <button type="button" className="v3-pr-histbtn" disabled={!online || busy || a.running} onClick={() => void run()}>{a.running ? "Вантажиться…" : "Завантажити зараз"}</button>
+    </div>
   );
 }
 

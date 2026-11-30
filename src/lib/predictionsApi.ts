@@ -32,9 +32,19 @@ export interface PredictionsReport {
 }
 export interface PredictionDetail {
   matchId: string;
-  maps: { map: string; a: number | null; aN: number; b: number | null; bN: number }[];
+  /** Each map: both teams' win rate and games (3 months), the likely veto («пік NAVI», «бан G2», «вирішальна»), team one's chance there. */
+  maps: { map: string; a: number | null; aN: number; b: number | null; bN: number; tag?: string | null; p?: number | null }[];
+  likely?: string[];
   form: { a: ("W" | "L")[]; b: ("W" | "L")[] };
   tired: { a: boolean; b: boolean };
+  roster?: { a: string | null; b: string | null };
+  patch?: { name: string; fresh: boolean } | null;
+}
+/** The long history: OpenDota (Dota 2), Liquipedia (CS2), transfers, the Dota patch. */
+export interface ArchiveStatus {
+  dota2: { matches: number; oldest: string | null; done: boolean; error: string | null };
+  cs2: { matches: number; oldest: string | null; withMaps: number; tournaments: number; total: number; error: string | null };
+  transfers30d: number; patch: { name: string; date: number | null } | null; running: boolean; lastAt: number | null;
 }
 const API_BASE = getApiBase();
 export const fetchPredictions = async () => {
@@ -43,3 +53,5 @@ export const fetchPredictions = async () => {
 };
 export const fetchPrediction = (id: string) => api.get<PredictionDetail>(`/admin/predictions/${encodeURIComponent(id)}`);
 export const saveRisk = (r: Partial<Risk>) => api.put<Risk>("/admin/predictions/risk", r);
+export const fetchArchive = () => api.get<ArchiveStatus>("/admin/predictions/archive");
+export const runArchive = () => api.post<{ ok: boolean }>("/admin/predictions/archive", {});

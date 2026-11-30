@@ -263,3 +263,15 @@
 .v3-pr-wlb > i { flex: 1; border-radius: 999px; background: #ec6b5c; }
 /* skeleton cards apart, not touching corner to corner */
 .v3-pr-list:has(> .is-skel) { gap: 8px; }
+/* maps and the likely veto: map · team one · team two · the tag */
+.v3-pr-mh.is-maps { grid-template-columns: minmax(0, 1fr) 44px 44px 84px; }
+.v3-pr-mapr { grid-template-columns: minmax(0, 1fr) 44px 44px 84px; }
+.v3-pr-mapr > b.is-a { color: #2fa866; }
+.v3-pr-mapr > b.is-b { color: #d9564a; }
+.v3-pr-mtag { justify-self: end; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 999px; font-style: normal; font-size: 11px; font-weight: 600; }
+.v3-pr-mtag.is-pick { background: #e5ecff; color: #2f5fd6; }
+.v3-pr-mtag.is-ban { background: #eef0f4; color: #6b7384; }
+.v3-pr-mtag.is-dec { background: #fff1d6; color: #b26a00; }
+.v3-pr-histbtn { margin: 4px 14px 14px; height: 42px; border: 0; border-radius: 12px; background: #11151c; color: #fff; font: 600 13.5px Inter, sans-serif; cursor: pointer; }
+.v3-pr-histbtn:disabled { background: #c9ccd3; cursor: default; }
+.v3-pr-sr > b.is-a { color: #2fa866; } .v3-pr-sr > b.is-b { color: #d9564a; }
