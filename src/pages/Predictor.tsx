@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Filter, LayoutGrid, List, RefreshCw, ShieldCheck, SlidersHorizontal, Target, TrendingUp, X } from "lucide-react";
+import { Check, Filter, LayoutGrid, List, RefreshCw, ShieldCheck, Target, TrendingUp, X } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -176,6 +176,8 @@ function SourcesSheet({ r, onClose }: { r: PredictionsReport; onClose: () => voi
   );
 }
 
+/** Hidden while the model learns (37/100 «дивіться, не ставте»): back with true. */
+const RISK_SHEET = false;
 /** «Ризик і банк»: the bank, the part of Kelly, the caps, the protections. */
 function RiskSheet({ risk, onClose, onSaved }: { risk: Risk; onClose: () => void; onSaved: () => void }) {
   const online = useOnline();
@@ -297,7 +299,6 @@ export default function Predictor() {
           <p className="v3-subtitle">{r ? `${r.upcoming.length} ${plural(r.upcoming.length, "матч", "матчі", "матчів")} на 48 год · зіграно ${r.settled}` : "Завантаження…"}</p>
         </div>
         <div className="v3-chips">
-          <button type="button" className="v3-chip v3-pr-ic" disabled={!r} onClick={() => setRiskOpen(true)} aria-label="Ризик і банк"><SlidersHorizontal size={16} aria-hidden="true" /></button>
           <button type="button" className={`v3-chip v3-pr-ic${busy ? " is-busy" : ""}`} disabled={!online || busy} onClick={() => void load()} aria-label="Оновити"><RefreshCw size={15} aria-hidden="true" /></button>
         </div>
       </section>
@@ -342,7 +343,8 @@ export default function Predictor() {
 
       {open && <MatchSheet p={open} report={r} onClose={() => setOpenId(null)} />}
       {srcOpen && r && <SourcesSheet r={r} onClose={() => setSrcOpen(false)} />}
-      {riskOpen && r && <RiskSheet risk={r.risk} onClose={() => setRiskOpen(false)} onSaved={() => void load()} />}
+      {/* «Ризик і банк» прибрано, поки модель вчиться (до 100 зіграних матчів): RiskSheet лишається для повернення */}
+      {RISK_SHEET && riskOpen && r && <RiskSheet risk={r.risk} onClose={() => setRiskOpen(false)} onSaved={() => void load()} />}
       <Dialog open={filtOpen} onOpenChange={setFiltOpen}>
         <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
           <DialogTitle>Гра</DialogTitle>
