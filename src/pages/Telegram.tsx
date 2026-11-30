@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { TgAvatar } from "@/components/ads/AdsShared";
 import { useMedia, useOnline } from "@/hooks/useMediaOnline";
 import { DeleteAsk } from "@/components/ads/web/AdsWebShared";
-import { addTgChannel, archiveTgChannel, deleteTgChannel, fetchTgStats, resolveTgPost, rereadTgChannel, rereadTgPost, rereadTgDoubtful, bulkTgInfo, fetchTgPostsPage, fetchTgCandidates, dismissTgCandidate, type TgCandidateCh, fetchTgSlips, type TgSlip, type TgStats, fetchTgMatches, fetchTgPosts, fetchTgSources, fetchTgUnrecognized, fetchTgSample, checkTgPost, fixTgPost, pauseTgChannel, setTgPublic, previewTgChannel, refreshTgChannel, runTgGolden,
+import { addTgChannel, archiveTgChannel, deleteTgChannel, fetchTgStats, resolveTgPost, rereadTgChannel, rereadTgPost, rereadTgDoubtful, bulkTgInfo, fetchTgPostsPage, fetchTgCandidates, dismissTgCandidate, type TgCandidateCh, fetchTgSlips, type TgSlip, type TgStats, fetchTgMatches, fetchTgPosts, fetchTgSources, fetchTgUnrecognized, fetchTgSample, checkTgPost, fixTgPost, pauseTgChannel, setTgCurrency, setTgPublic, previewTgChannel, refreshTgChannel, runTgGolden,
   type TgChannel, type TgList, type TgMatch, type TgPost, type TgPreview } from "@/lib/tgSourcesApi";
 
 /** «Telegram-джерела»: public t.me channels we read, what we made of their posts, the posts we did not understand (design «Telegram-джерела», phone first). */
@@ -71,6 +71,24 @@ const RES = (p: TgPost): [string, string] | null =>
   p.kind === "bet" && p.result && (p.settledBy === "ours" || p.settledBy === "admin" || p.ourResult) ? RES0(p.result)
   : (p.kind === "bet" || p.reason === "Результат") && p.slip && SLIP[p.slip] ? SLIP[p.slip] : p.kind === "bet" ? RES0(p.result) : null;
 const CUR: Record<string, string> = { UAH: "₴", RUB: "₽", USD: "$", EUR: "€", USDT: "USDT", KZT: "₸" };
+/** «Валюта квитків»: the currency of the channel's slips when they show a site's coins or no sign — set once, every slip takes it. */
+function CurrencyRow({ handle, value, onSaved }: { handle: string; value: string | null; onSaved: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const save = async (v: string) => {
+    setBusy(true);
+    try { await setTgCurrency(handle, v || null); toast.success(v ? `Валюта квитків: ${CUR[v] || v}` : "Валюта — як на квитку", { description: v ? "Квитки каналу вже перераховано" : undefined }); onSaved(); }
+    catch (e) { toast.error("Не вдалося зберегти", { description: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <label className="v3-tg-curset"><span>Валюта квитків<small>{value ? "задано вручну" : "як на квитку"}</small></span>
+      <select value={value || ""} disabled={busy} onChange={(e) => void save(e.target.value)} aria-label="Валюта квитків каналу">
+        <option value="">Як на квитку</option><option value="RUB">₽ рублі</option><option value="UAH">₴ гривні</option><option value="USD">$ долари</option><option value="USDT">USDT</option><option value="EUR">€ євро</option><option value="KZT">₸ тенге</option>
+      </select>
+    </label>
+  );
+}
+
 /** A channel's money in dollars (USDT = $; other currencies at the day's rate), every currency it bet in summed; null when no rate. */
 const usdOf = (ms: { currency: string; profit: number; profitUsd?: number | null }[] | undefined): number | null => {
   if (!ms?.length) return null;
@@ -494,6 +512,7 @@ export default function Telegram() {
             {ch.status === "block" ? <p className="v3-tg-warn">Заблоковано в «Підтримці». Пости не збираємо, статистику не показуємо.</p>
               : ch.status === "err" ? <p className="v3-tg-warn is-bad">{ch.error}. Перевірте, чи канал публічний і чи не змінив нікнейм.</p> : null}
             {ch.status !== "block" && !ch.money?.length && <div className="v3-tg-bank is-empty"><div className="v3-tg-bankh"><span>Гроші каналу за квитками</span><b>—</b></div><small className="v3-tg-bankn">Квитків із сумою ставки ще не було — гроші порахуємо, коли канал покаже квиток зі ставкою.</small></div>}
+            {ch.status !== "block" && <CurrencyRow handle={ch.handle} value={ch.currency ?? null} onSaved={() => void load()} />}
             {!!ch.money?.length && ch.money.map((m, mi) => { const c = CUR[m.currency] || m.currency, f = (n?: number) => `${(n || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${c}`;
               // every bet of the channel is counted here — the ones without a sum («без суми») only by number (on the first currency's card)
               const sum = (k: "bets" | "wins" | "losses" | "openBets") => (ch.money || []).reduce((a, x) => a + (x[k] ?? 0), 0);

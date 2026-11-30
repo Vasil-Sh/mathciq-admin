@@ -10,6 +10,8 @@ export interface TgChannel {
   skill?: { clv: { avg: number; n: number } | null; best: { kind: string; n: number; roi: number } | null; worst: { kind: string; n: number; roi: number } | null; copies: { from: string; n: number } | null };
   /** The bookmakers its slips come from, most used first. */
   bookmakers?: string[];
+  /** The currency of its slips set by the admin (a site's coins are roubles); null = as read. */
+  currency?: string | null;
   /** Paused by the server (silent for 14 days) and failed reads in a row. */
   autoPaused?: string | null; fails?: number;
   posts7d: number; tips7d: number; unknown7d: number; recognized: number | null; settled: number; wins: number; winrate: number | null; roi: number | null; pending: number;
@@ -88,6 +90,7 @@ export const fetchTgUnrecognized = () => api.get<{ posts: TgPost[] }>("/admin/tg
 export const fetchTgMatches = (q: string) => api.get<{ matches: TgMatch[] }>(`/admin/tg-posts/matches?q=${encodeURIComponent(q)}`).then((r) => r.matches);
 export const previewTgChannel = (link: string) => api.post<TgPreview>("/admin/tg-sources/preview", { link });
 export const addTgChannel = (link: string, game: string, test: boolean) => api.post<{ ok: true; handle: string; added?: number; started?: boolean }>("/admin/tg-sources", { link, game, test });
+export const setTgCurrency = (handle: string, currency: string | null) => api.post<{ ok: true }>(`/admin/tg-sources/${encodeURIComponent(handle)}/currency`, { currency });
 export const setTgPublic = (handle: string, shown: boolean) => api.post<{ ok: true }>(`/admin/tg-sources/${encodeURIComponent(handle)}/public`, { shown });
 export const pauseTgChannel = (handle: string, paused: boolean) => api.post<{ ok: true }>(`/admin/tg-sources/${encodeURIComponent(handle)}/pause`, { paused });
 export const refreshTgChannel = (handle: string) => api.post<{ ok: true; added?: number }>(`/admin/tg-sources/${encodeURIComponent(handle)}/refresh`);

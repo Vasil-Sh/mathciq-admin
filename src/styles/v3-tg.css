@@ -758,3 +758,9 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-nosum { display: block; color: #8a93a2; font-weight: 500; }
 .v3-tg-cur { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; color: #6b7384; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .v3-tg-usdn { font-style: normal; white-space: nowrap; color: inherit; }
+/* «Валюта квитків»: one row above the channel's money */
+.v3-tg-curset { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; padding: 10px 12px; border-radius: 14px; background: #f4f5f8; }
+.v3-tg-curset > span { display: flex; flex-direction: column; font-size: 13px; font-weight: 600; color: #11151c; }
+.v3-tg-curset > span small { font-size: 11px; font-weight: 500; color: #6b7384; }
+.v3-tg-curset select { height: 34px; padding: 0 30px 0 12px; border: 1px solid #e1e4ea; border-radius: 10px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7384' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; font: 600 13px Inter, sans-serif; color: #11151c; appearance: none; cursor: pointer; }
+.v3-tg-curset select:disabled { opacity: .6; }
