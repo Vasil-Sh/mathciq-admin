@@ -70,9 +70,9 @@ function likelyScore(p: Prediction): string {
 }
 const binom = (n: number, k: number) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - k + i)) / i; return r; };
 /** Team one's and team two's chance as on «Ставки»: green and red parts with the % at both ends. */
-function Split({ p1 }: { p1: number }) {
+function Split({ p1, big }: { p1: number; big?: boolean }) {
   const a = Math.round(p1 * 100);
-  return <span className="v3-pr-wl" aria-label={`${a}% проти ${100 - a}%`}><small className="is-w">{a}%</small><span className="v3-pr-wlb">{a > 0 && <span style={{ width: `${a}%` }} />}{a < 100 && <i />}</span><small className="is-l">{100 - a}%</small></span>;
+  return <span className={`v3-pr-wl${big ? " is-big" : ""}`} aria-label={`${a}% проти ${100 - a}%`}><small className="is-w">{a}%</small><span className="v3-pr-wlb">{a > 0 && <span style={{ width: `${a}%` }} />}{a < 100 && <i />}</span><small className="is-l">{100 - a}%</small></span>;
 }
 
 function Tile({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
@@ -110,10 +110,10 @@ function MatchSheet({ p, report, onClose }: { p: Prediction | null; report: Pred
         <div className="v3-pr-hero">
           <div className="v3-pr-hero-row">
             <span className={b?.pick === 1 ? "is-pick" : ""}><Logo src={p.logo1} name={p.team1} big /><b>{p.team1}</b>{d?.form.a.length ? <small>{d.form.a.map((x) => (x === "W" ? "В" : "П")).join("")}</small> : null}</span>
-            <span className="v3-pr-hero-p"><b>{Math.round(p.p1 * 100)} : {100 - Math.round(p.p1 * 100)}</b><small>наш шанс, %</small></span>
+            <span className="v3-pr-hero-p"><b>{likelyScore(p)}</b><small>прогноз</small></span>
             <span className={b?.pick === 2 ? "is-pick" : ""}><Logo src={p.logo2} name={p.team2} big /><b>{p.team2}</b>{d?.form.b.length ? <small>{d.form.b.map((x) => (x === "W" ? "В" : "П")).join("")}</small> : null}</span>
           </div>
-          <i className="v3-pr-bar is-big" aria-hidden="true"><i style={{ width: `${Math.round(p.p1 * 100)}%` }} /></i>
+          <Split p1={p.p1} big />
           {b && b.c != null && p.verdict !== "none" ? (
             <div className={`v3-pr-verdict ${vc}`}><span><b>{p.verdict === "value" || p.verdict === "safe" ? `${vl}: ` : "Найкраще з є: "}{b.label} за кф {kf(b.c)}.</b> {p.verdict === "skip" ? p.flags.slice(-2).join(", ") || "перевага замала" : `Наш шанс ${pc(b.p)}, у кф закладено ${pc(1 / b.c)}.`}</span>{b.edge != null && <strong>{sg(b.edge)}</strong>}</div>
           ) : <div className="v3-pr-verdict is-none"><span>Коефіцієнтів ще немає — шанс записано, щоб модель вчилась на результаті.</span></div>}

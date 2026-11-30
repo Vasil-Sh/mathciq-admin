@@ -275,3 +275,8 @@
 .v3-pr-histbtn { margin: 4px 14px 14px; height: 42px; border: 0; border-radius: 12px; background: #11151c; color: #fff; font: 600 13.5px Inter, sans-serif; cursor: pointer; }
 .v3-pr-histbtn:disabled { background: #c9ccd3; cursor: default; }
 .v3-pr-sr > b.is-a { color: #2fa866; } .v3-pr-sr > b.is-b { color: #d9564a; }
+/* the sheet's chance: the % at both ends of a thicker split bar */
+.v3-pr-wl.is-big { margin-top: 12px; gap: 8px; }
+.v3-pr-wl.is-big > small { font-size: 13px; min-width: 32px; }
+.v3-pr-wl.is-big .v3-pr-wlb { height: 8px; }
+.v3-pr-hero-row > span.v3-pr-hero-p > b { font-size: 30px; font-weight: 700; color: #11151c; letter-spacing: -.02em; white-space: nowrap; }
