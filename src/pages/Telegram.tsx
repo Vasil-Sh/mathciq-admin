@@ -803,7 +803,7 @@ export default function Telegram() {
                 <div className="v3-mxp-ptiles v3-tg-pt4">
                   <div><span>Прогнозів</span><b>{A ? A.tips : c.tips7d}</b></div>
                   <div><span>Розпізнано</span><b>{A?.recognized != null ? `${A.recognized}%` : "—"}</b></div>
-                  <div><span>Вінрейт</span><b className={A?.winrate == null ? "" : A.winrate >= 55 ? "is-ok" : A.winrate < 45 ? "is-bad" : ""}>{A?.winrate != null ? `${A.winrate}%` : "—"}{A && A.won + A.lost ? <small> · {A.won}–{A.lost}</small> : null}</b></div>
+                  <div><span>Вінрейт</span><b className={A?.winrate == null ? "" : A.winrate >= 55 ? "is-ok" : A.winrate < 45 ? "is-bad" : ""}>{A?.winrate != null ? `${A.winrate}%` : "—"}</b></div>
                   {(() => { const m = c.money?.[0], u = usdOf(c.money); return <div><span>Гроші</span><b className={m ? tone(u ?? m.profit) : ""}>{!m ? "—" : u != null ? <i className="v3-tg-usdn">{cash(Math.abs(u) >= 10 ? Math.round(u) : u, "USD")}</i> : <>{cash(m.profit, m.currency).replace(/\s\S+$/, "")}<small> {CUR[m.currency] || m.currency}{c.money!.length > 1 ? ` +${c.money!.length - 1}` : ""}</small></>}</b></div>; })()}
                 </div>
                 {c.skill?.copies && <p className="v3-tg-copy">Копіює @{c.skill.copies.from} · {c.skill.copies.n} {plural(c.skill.copies.n, "прогноз", "прогнози", "прогнозів")}</p>}
