@@ -746,7 +746,7 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tgs-big b { font-size: 13.5px; font-weight: 700; }
 .v3-tgs-big span { color: #6b7384; font-size: 12px; line-height: 1.4; }
 .v3-tgs-big.is-bad b { color: #c2341f; }
-.v3-tg-mwarn { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: #fdecea; }
+.v3-tg-mwarn { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 0; padding: 12px 14px; border-radius: 14px; background: #fdecea; }
 .v3-tg-mwarn b { color: #c2341f; font-size: 14px; font-weight: 700; }
 .v3-tg-mwarn span { color: #6b4a46; font-size: 12.5px; line-height: 1.4; }
 .v3-tg-rankm { margin-left: 2px; color: #6b7384; font-size: 10px; font-weight: 700; }
@@ -757,4 +757,4 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-slips li.is-nosum .is-why, .v3-tgw-slr.is-nosum .is-why { color: #8a93a2; font-weight: 500; }
 .v3-tg-nosum { display: block; color: #8a93a2; font-weight: 500; }
 .v3-tg-cur { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 500; color: #6b7384; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.v3-tg-usdn { font-style: normal; white-space: nowrap; color: inherit; } .v3-tg-usdn small { display: inline !important; margin: 0 !important; font-size: .7em; }
+.v3-tg-usdn { font-style: normal; white-space: nowrap; color: inherit; }
