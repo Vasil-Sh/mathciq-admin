@@ -177,29 +177,43 @@ function MoneyWarn({ winrate, profit, currency, biggest }: { winrate: number; pr
 function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; channels: TgChannel[]; onPick: (h: string) => void }) {
   type K = "roi" | "win" | "honest" | "money" | "tips";
   const [k, setK] = useState<K>("roi");
-  const val = (c: TgChannel, key: K): number | null => key === "roi" ? (moneyRoiOf(c) ?? c.all?.ours?.roi ?? c.all?.roi ?? null) : key === "win" ? (c.all?.winrate ?? null) : key === "honest" ? (c.all?.honesty ?? null)
+  const [game, setGame] = useState<"all" | "cs2" | "dota2">("all");
+  const [week, setWeek] = useState(false);
+  const wk = (c: TgChannel) => c.all?.week;
+  const moneyRoi = (c: TgChannel) => (week ? wk(c)?.moneyRoi ?? null : moneyRoiOf(c));
+  const val = (c: TgChannel, key: K): number | null => week
+    ? (key === "roi" ? (wk(c)?.moneyRoi ?? wk(c)?.roi ?? null) : key === "win" ? (wk(c) && wk(c)!.won + wk(c)!.lost ? Math.round((wk(c)!.won / (wk(c)!.won + wk(c)!.lost)) * 100) : null) : key === "tips" ? c.tips7d : null)
+    : key === "roi" ? (moneyRoiOf(c) ?? c.all?.ours?.roi ?? c.all?.roi ?? null) : key === "win" ? (c.all?.winrate ?? null) : key === "honest" ? (c.all?.honesty ?? null)
     : key === "money" ? (c.money?.length ? c.money.reduce((x, m) => x + (m.profitUsd ?? 0), 0) : null) : (c.all?.tips ?? c.tips7d);
-  const rows = [...channels].sort((a, b) => (val(b, k) ?? -1e12) - (val(a, k) ?? -1e12));
+  const rows = channels.filter((c) => game === "all" || c.game === game || c.game === "both").sort((a, b) => (val(b, k) ?? -1e12) - (val(a, k) ?? -1e12));
+  const pctOrDash = (v: number | null) => (v != null ? `${v}%` : "—");
   const H: [K, string][] = [["roi", "Окупн."], ["win", "Вінрейт"], ["honest", "Чесн."], ["money", "Гроші ≈$"], ["tips", "Прогн."]];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet">
-        <DialogTitle>Рейтинг каналів</DialogTitle>
-        <DialogDescription>Усі канали за весь час · натисніть заголовок, щоб сортувати</DialogDescription>
+        <div className="v3-tg-rankt">
+          <DialogTitle>Рейтинг каналів</DialogTitle>
+          <div className="v3-tg-rankf">
+            <div className="v3-tg-seg" role="group" aria-label="Гра"><PillTrack active={game} />{([["all", "Усі"], ["cs2", "CS2"], ["dota2", "Dota 2"]] as const).map(([g, l]) => <button key={g} type="button" className={game === g ? "is-on" : ""} aria-pressed={game === g} onClick={() => setGame(g)}>{l}</button>)}</div>
+            <div className="v3-tg-seg" role="group" aria-label="Період"><PillTrack active={week} />{([[false, "Весь час"], [true, "7 днів"]] as const).map(([w, l]) => <button key={l} type="button" className={week === w ? "is-on" : ""} aria-pressed={week === w} onClick={() => setWeek(w)}>{l}</button>)}</div>
+          </div>
+        </div>
+        <DialogDescription>{game === "all" ? "Усі канали" : game === "cs2" ? "Канали CS2" : "Канали Dota 2"} · {week ? "за 7 днів" : "за весь час"} · натисніть заголовок, щоб сортувати</DialogDescription>
         <div className="v3-tg-rank" role="table" aria-label="Рейтинг каналів">
           <div className="v3-tg-rankh" role="row"><span role="columnheader">Канал</span>{H.map(([key, l]) => <button key={key} type="button" role="columnheader" aria-sort={k === key ? "descending" : "none"} className={k === key ? "is-on" : ""} onClick={() => setK(key)}>{l}</button>)}</div>
+          {!rows.length && <p className="v3-mxw-none">{game === "cs2" ? "Каналів CS2 немає" : "Каналів Dota 2 немає"}</p>}
           {rows.map((c, i) => { const roi = val(c, "roi"), mon = val(c, "money"); return (
             <button key={c.handle} type="button" role="row" className="v3-tg-rankr" onClick={() => onPick(c.handle)}>
               <span className="n"><i>{i + 1}</i><span className="nn"><b>{c.title || at(c.handle)}</b>{(c.skill?.best || c.skill?.copies) && <small>{c.skill?.copies ? `копіює @${c.skill.copies.from}` : `сильний ${c.skill!.best!.kind}`}</small>}</span></span>
-              <span className={tone(roi)}>{pct(roi)}{moneyRoiOf(c) != null && <small className="v3-tg-rankm" title="За грошима квитків">$</small>}</span>
-              <span>{c.all?.winrate != null ? `${c.all.winrate}%` : "—"}</span>
-              <span>{c.all?.honesty != null ? `${c.all.honesty}%` : "—"}</span>
+              <span className={tone(roi)}>{pct(roi)}{moneyRoi(c) != null && roi != null && <i className="v3-tg-rankm" title="За грошима квитків"> $</i>}</span>
+              <span>{pctOrDash(val(c, "win"))}</span>
+              <span>{pctOrDash(val(c, "honest"))}</span>
               <span className={tone(mon)}>{mon == null ? "—" : `${mon > 0 ? "+" : mon < 0 ? "−" : ""}$${Math.round(Math.abs(mon)).toLocaleString("uk-UA")}`}</span>
               <span>{val(c, "tips")}</span>
             </button>
           ); })}
         </div>
-        <p className="v3-tg-note">«Окупн.» зі знаком $ — за грошима квитків (великі ставки важать більше), без знака — 1 одиниця на прогноз. «Гроші ≈$» — прибуток за квитками каналу, переведений у долари за курсом дня (USDT = $).</p>
+        <p className="v3-tg-note">«Окупн.» зі знаком $ — за грошима квитків (великі ставки важать більше), без знака — 1 одиниця на прогноз. «Гроші ≈$» — прибуток за квитками каналу, переведений у долари за курсом дня (USDT = $).{week ? " Чесність і гроші рахуються лише за весь час — за 7 днів там «—»." : ""}</p>
         <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={() => onOpenChange(false)}>Закрити</button></div>
       </DialogContent>
     </Dialog>
