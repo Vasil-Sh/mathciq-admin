@@ -17,7 +17,7 @@ export interface Prediction {
   /** The price when we first recommended it and the last one before the start (CLV). */
   tipCoeff: number | null; closeCoeff: number | null;
 }
-export interface Risk { bank: number; kelly: number; maxPct: number; minEdge: number; minConf: number; perDay: number; noBo1: boolean; noAgainstMove: boolean }
+export interface Risk { bank: number; currency?: "UAH" | "USD"; kelly: number; maxPct: number; minEdge: number; minConf: number; perDay: number; noBo1: boolean; noAgainstMove: boolean }
 export interface PredictionsReport {
   upcoming: Prediction[];
   settled: number;

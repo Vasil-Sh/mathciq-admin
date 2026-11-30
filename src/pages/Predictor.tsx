@@ -92,7 +92,7 @@ function MatchSheet({ p, report, onClose }: { p: Prediction | null; report: Pred
           <div className="v3-pr-meta3">
             <div><small>Довіра</small><span className="v3-pr-dots" aria-label={`${p.conf ?? 0} з 5`}>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i < (p.conf ?? 0) ? "is-on" : ""} />)}</span><small>{p.conf ?? "—"} з 5</small></div>
             <div><small>Точність</small><b>{p.range != null ? `± ${Math.round(p.range * 100)}%` : "—"}</b>{p.range != null && <small>{pc(Math.max(0, p.p1 - p.range))}–{pc(Math.min(1, p.p1 + p.range))}</small>}</div>
-            <div><small>Ставка</small><b>{p.stakePct ? `${String(p.stakePct).replace(".", ",")}% банку` : "—"}</b><small>{p.stakePct && report ? `${report.risk.kelly === 0.25 ? "¼" : `${Math.round(report.risk.kelly * 100)}%`} Келлі · ${(p.stake ?? 0).toLocaleString("uk-UA")}` : "не ставити"}</small></div>
+            <div><small>Ставка</small><b>{p.stakePct ? `${String(p.stakePct).replace(".", ",")}% банку` : "—"}</b><small>{p.stakePct && report ? `${report.risk.kelly === 0.25 ? "¼" : `${Math.round(report.risk.kelly * 100)}%`} Келлі · ${(p.stake ?? 0).toLocaleString("uk-UA")} ${report.risk.currency === "USD" ? "$" : "₴"}` : "не ставити"}</small></div>
           </div>
         </div>
 
@@ -188,7 +188,9 @@ function RiskSheet({ risk, onClose, onSaved }: { risk: Risk; onClose: () => void
         <DialogTitle>Ризик і банк</DialogTitle>
         <DialogDescription>Модель радить, скільки ставити, і відсікає все, що не проходить ці межі.</DialogDescription>
         <div className="v3-pr-card"><b className="v3-pr-ch">Банк</b>
-          {numF("bank", "Банк", "від нього рахується розмір ставки", "")}
+          <label className="v3-pr-fld"><span><b>Банк</b><small>від нього рахується розмір ставки</small></span>
+            <span className="v3-pr-seg" role="group" aria-label="Валюта">{(["UAH", "USD"] as const).map((c) => <button key={c} type="button" className={(f.currency ?? "UAH") === c ? "is-on" : ""} aria-pressed={(f.currency ?? "UAH") === c} onClick={() => set("currency", c)}>{c === "UAH" ? "₴" : "$"}</button>)}</span>
+            <span className="v3-pr-in"><input inputMode="decimal" value={String(f.bank)} onChange={(e) => set("bank", Number(e.target.value.replace(",", ".").replace(/[^\d.]/g, "")) || 0)} aria-label="Банк" /><em>{f.currency === "USD" ? "$" : "₴"}</em></span></label>
           <label className="v3-pr-fld"><span><b>Частка Келлі</b><small>повний Келлі занадто ризиковий</small></span>
             <span className="v3-pr-seg" role="group" aria-label="Частка Келлі">{[0.1, 0.25, 0.5].map((k) => <button key={k} type="button" className={f.kelly === k ? "is-on" : ""} aria-pressed={f.kelly === k} onClick={() => set("kelly", k)}>{k === 0.25 ? "¼" : k === 0.5 ? "½" : "⅒"}</button>)}</span></label>
           {numF("maxPct", "Макс. на одну ставку", "навіть за великої переваги", "%")}</div>
