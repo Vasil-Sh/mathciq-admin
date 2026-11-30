@@ -718,7 +718,7 @@ export default function Telegram() {
                       <span className="v3-tgw-unm">
                         <span className="v3-tgw-unc"><span className="v3-tg-av is-s"><TgAvatar handle={p.handle} name={p.title || p.handle} color={colorOf(p.handle)} /></span><b>{p.title || `@${p.handle}`}</b><small>{when(p.postedAt)}</small></span>
                         <span className="v3-tgw-unt">{p.text || (p.photos?.length ? "Скрін без підпису" : "")}</span>
-                        {p.mismatch ? <em className="v3-tg-st is-bad">Розбіжність: канал — {p.result === "Win" ? "виграш" : "програш"}, за нашим рахунком{p.score ? ` ${p.score}` : ""} — {p.ourResult === "Win" ? "виграш" : "програш"}</em>
+                        {p.mismatch ? <em className="v3-tg-st is-bad">Не збігся результат: канал — {p.result === "Win" ? "виграш" : "програш"}, рахунок{p.score ? ` ${p.score}` : ""} — {p.ourResult === "Win" ? "виграш" : "програш"}</em>
                           : <em className="v3-tg-st is-warn">{p.doubt || p.reason || "Не розпізнано"}</em>}
                       </span>
                     </button>
@@ -871,7 +871,7 @@ export default function Telegram() {
               <button key={`${p.handle}/${p.postId}`} type="button" className={`v3-tg-card v3-tg-un${pickMode ? " is-pick" : ""}${picked.has(keyOf(p)) ? " is-picked" : ""}`} aria-pressed={pickMode ? picked.has(keyOf(p)) : undefined} onClick={() => (pickMode ? togglePick(p) : setFix(p))}>
                 <span className="v3-tg-unh">{pickMode && <i className="v3-tg-pickbox" aria-hidden="true">{picked.has(keyOf(p)) && <Check size={13} strokeWidth={3} />}</i>}<span className="v3-tg-av is-s"><TgAvatar handle={p.handle} name={p.title || p.handle} color={colorOf(p.handle)} /></span><b>{p.title || `@${p.handle}`}</b><small>{when(p.postedAt)}</small></span>
                 <span className="v3-tg-unb"><Shots urls={p.photos} /><span className="v3-tg-untx">{p.text || (p.photos?.length ? "Скрін без підпису" : "")}</span></span>
-                {p.mismatch ? <em className="v3-tg-st is-bad">Розбіжність: канал — {p.result === "Win" ? "виграш" : "програш"}, за нашим рахунком{p.score ? ` ${p.score}` : ""} — {p.ourResult === "Win" ? "виграш" : "програш"}</em>
+                {p.mismatch ? <em className="v3-tg-st is-bad">Не збігся результат: канал — {p.result === "Win" ? "виграш" : "програш"}, рахунок{p.score ? ` ${p.score}` : ""} — {p.ourResult === "Win" ? "виграш" : "програш"}</em>
                   : <em className="v3-tg-st is-warn">{p.reason || "Не розпізнано"}</em>}
               </button>
             ))}
@@ -1213,10 +1213,14 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
           {post.ocr && <details className="v3-tg-ocr"><summary>Прочитано зі скріну</summary><div>{mark(post.ocr)}</div></details>}
           {post.reason && <p className="v3-tg-warn">{post.reason}</p>}
           {!!post.legs?.length && <div className="v3-tg-flegs"><span className="v3-tg-fl">Експрес · {post.legs.length} {plural(post.legs.length, "подія", "події", "подій")}{post.odds ? ` · кф ${odds(post.odds)}` : ""}</span><Legs p={post} /></div>}
-          {post.mismatch && <div className="v3-tg-mm">
-            <p>Канал: <b>{post.result === "Win" ? "виграш" : "програш"}</b> · за нашим рахунком{post.score ? ` ${post.score}` : ""}: <b>{post.ourResult === "Win" ? "виграш" : "програш"}</b></p>
-            <div className="v3-mxp-acts"><button type="button" className="is-grey" disabled={!online || saving} onClick={() => void resolve("channel")}>Канал правий</button><button type="button" className="is-green" disabled={!online || saving} onClick={() => void resolve("ours")}>Ми праві</button></div>
-          </div>}
+          {post.mismatch && (() => { const ch = post.result === "Win" ? "Виграш" : "Програш", us = post.ourResult === "Win" ? "Виграш" : "Програш"; return <div className="v3-tg-mm">
+            <p className="v3-tg-mmq">Результат не збігся. Який правильний?</p>
+            <dl className="v3-tg-mmrows">
+              <div><dt>Канал написав</dt><dd>{ch}</dd></div>
+              <div><dt>{post.score ? `Рахунок матчу ${post.score} дає` : "Наша перевірка дає"}</dt><dd>{us}</dd></div>
+            </dl>
+            <div className="v3-mxp-acts"><button type="button" className="is-grey" disabled={!online || saving} onClick={() => void resolve("channel")}>{ch} · як у каналу</button><button type="button" className="is-green" disabled={!online || saving} onClick={() => void resolve("ours")}>{us} · за рахунком</button></div>
+          </div>; })()}
           <span className="v3-tg-fl">Що це за пост</span>
           <div className="v3-tg-kinds" role="radiogroup" aria-label="Тип поста">{KINDS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "is-on" : ""} onClick={() => setKind(k)}>{l}</button>)}</div>
           {kind === "void" && <small className="v3-tg-note">Ставку повернули: у гроші й вінрейт не йде. Повернення ставки на матч із нашого списку — «Прогноз» і результат «Повернення».</small>}

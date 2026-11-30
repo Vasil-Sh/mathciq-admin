@@ -267,6 +267,11 @@ small.v3-tg-note { margin-top: 6px; }
 .v3-tg-mm { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: #fde2df; color: #8a2216; font-size: 13px; }
 .v3-tg-mm p { margin: 0; }
 .v3-tg-mm .v3-mxp-acts { margin-top: 10px; }
+.v3-tg-mm .v3-tg-mmq { font-weight: 700; font-size: 14px; color: #8a2216; }
+.v3-tg-mmrows { margin: 8px 0 0; display: grid; gap: 4px; }
+.v3-tg-mmrows > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, .6); }
+.v3-tg-mmrows dt { color: #8a2216; }
+.v3-tg-mmrows dd { margin: 0; font-weight: 700; color: #1d1d1f; }
 .v3-tg-auto { display: block; padding: 8px 10px; border-radius: 10px; background: #fff3d6; color: #6b4500; font-size: 12px; }
 
 /* sorting: like the day bar of «Матчі» */
