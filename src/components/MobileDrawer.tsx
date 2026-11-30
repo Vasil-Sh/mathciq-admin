@@ -6,7 +6,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { useMatchCounts } from "@/lib/navCounts";
 import { TAB_OPTIONS, useTabs } from "@/lib/tabbar";
 
-type Badges = { usersExpiring?: number; supportOpen?: number; matchesError?: boolean; matchesStopped?: boolean; matchesErrorText?: string };
+type Badges = { usersExpiring?: number; supportOpen?: number; matchesError?: boolean; matchesStopped?: boolean; matchesErrorText?: string; tgNew?: number; auditUnseen?: number };
 type Sub = { label: string; to: string; key: string; icon: typeof Users };
 type Item = { label: string; to: string; icon: typeof Users; group?: "ads" | "matches" | "settings"; subs?: Sub[] };
 
@@ -103,17 +103,31 @@ export default function MobileDrawer({ open, onOpenChange, username, telegram, r
 }
 
 /** Phone tab bar: «Меню» + four sections chosen in Налаштування → Навігація (Дашборд · Користувачі · Оплати · Матчі by default). */
-export function MobileTabBar({ onMenu, menuOpen }: { onMenu: () => void; menuOpen: boolean }) {
+/** The same alerts as the menu's, on the tab bar's icons: a count, «!» for a parser error, a no-entry sign when every parser is stopped. */
+function tabBadge(key: string, b: Badges) {
+  const n = (v: number, label: string, tone = "") => <span className={`v3-tab-badge${tone}`} aria-label={label}>{v > 99 ? "99+" : v}</span>;
+  if (key === "telegram" && b.tgNew) return n(b.tgNew, `${b.tgNew} нових постів у каналах`);
+  if (key === "users" && b.usersExpiring) return n(b.usersExpiring, `${b.usersExpiring} підписок закінчуються найближчими днями`);
+  if (key === "support" && b.supportOpen) return n(b.supportOpen, `${b.supportOpen} відкритих звернень`);
+  if (key === "audit" && b.auditUnseen) return n(b.auditUnseen, `${b.auditUnseen} нових дій інших адмінів`);
+  if (key === "matches" && b.matchesError) return <span className="v3-tab-badge" aria-label={b.matchesErrorText || "Помилка парсера"}>!</span>;
+  if (key === "matches" && b.matchesStopped) return <span className="v3-tab-badge is-stop" role="img" aria-label="Парсери зупинені"><i /></span>;
+  return null;
+}
+
+export function MobileTabBar({ onMenu, menuOpen, badges = {} }: { onMenu: () => void; menuOpen: boolean; badges?: Badges }) {
   const { pathname } = useLocation();
   const chosen = useTabs();
   const tabs = chosen.map((k) => TAB_OPTIONS.find((o) => o.key === k)!);
+  // «Меню» gets a dot when something that needs a look sits only in the menu (not on a tab here)
+  const hidden = TAB_OPTIONS.filter((o) => !chosen.includes(o.key)).some((o) => !!tabBadge(o.key, badges));
   return (
     <nav className="v3-tabbar" aria-label="Швидкі розділи">
       <button type="button" className={`v3-tab${menuOpen ? " is-on" : ""}`} onClick={onMenu} aria-expanded={menuOpen}>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg><span>Меню</span>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg>{hidden && <span className="v3-tab-dot" aria-label="Є нове в меню" />}<span>Меню</span>
       </button>
-      {tabs.map(({ to, label, icon: Icon }) => { const on = pathname.startsWith(to); return (
-        <Link key={to} to={to} className={`v3-tab${on ? " is-on" : ""}`} aria-current={on ? "page" : undefined}><Icon size={22} strokeWidth={on ? 1.9 : 1.6} aria-hidden="true" /><span>{label}</span></Link>
+      {tabs.map(({ key, to, label, icon: Icon }) => { const on = pathname.startsWith(to); return (
+        <Link key={to} to={to} className={`v3-tab${on ? " is-on" : ""}`} aria-current={on ? "page" : undefined}><span className="v3-tab-ic"><Icon size={22} strokeWidth={on ? 1.9 : 1.6} aria-hidden="true" />{tabBadge(key, badges)}</span><span>{label}</span></Link>
       ); })}
     </nav>
   );

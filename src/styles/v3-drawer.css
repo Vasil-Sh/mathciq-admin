@@ -97,3 +97,13 @@
   .v3-shell[data-light] { background: #e9ecf2; }
   .v3-shell[data-light] .v3-stars { display: none; }
 }
+
+/* the tab bar's alerts: a count on the icon's corner, «!» for a parser error, a no-entry sign for stopped parsers, a dot on «Меню» */
+@media (max-width: 767px) {
+  .v3-tab, .v3-tabbar > .v3-tab { position: relative; }
+  .v3-tab-ic { position: relative; display: grid; place-items: center; }
+  .v3-tab-badge { position: absolute; top: -6px; left: 13px; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border: 2px solid #141416; border-radius: 999px; background: #e5484d; color: #fff; font: 700 10.5px/1 Inter, sans-serif; letter-spacing: 0; }
+  .v3-tab-badge.is-stop { width: 18px; padding: 0; }
+  .v3-tab-badge.is-stop i { width: 8px; height: 2.5px; border-radius: 2px; background: #fff; }
+  .v3-tab-dot { position: absolute; top: 0; left: calc(50% + 7px); width: 9px; height: 9px; border: 2px solid #141416; border-radius: 50%; background: #e5484d; }
+}

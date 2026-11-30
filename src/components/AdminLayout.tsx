@@ -219,7 +219,7 @@ function AdminShell() {
       <MobileDrawer open={mobileOpen} onOpenChange={setMobileOpen} username={handle} telegram={user?.telegram} role={roleName} badges={badges} auditCount={onAudit ? "" : auditCount} onLogout={() => setLogoutOpen(true)} />
 
       <main id="main-content" className="v3-main"><PageErrorBoundary resetKey={pathname}><Outlet /></PageErrorBoundary></main>
-      <MobileTabBar onMenu={() => setMobileOpen(true)} menuOpen={mobileOpen} />
+      <MobileTabBar onMenu={() => setMobileOpen(true)} menuOpen={mobileOpen} badges={badges} />
       <footer className="v3-footer"><span>MatchIQ / Панель керування</span><span>Все важливе. В одному місці.</span></footer>
 
       <Dialog open={logoutOpen} onOpenChange={setLogoutOpen}>
