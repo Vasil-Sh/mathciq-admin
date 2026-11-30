@@ -90,6 +90,7 @@ export const fetchTgUnrecognized = () => api.get<{ posts: TgPost[] }>("/admin/tg
 export const fetchTgMatches = (q: string) => api.get<{ matches: TgMatch[] }>(`/admin/tg-posts/matches?q=${encodeURIComponent(q)}`).then((r) => r.matches);
 export const previewTgChannel = (link: string) => api.post<TgPreview>("/admin/tg-sources/preview", { link });
 export const addTgChannel = (link: string, game: string, test: boolean) => api.post<{ ok: true; handle: string; added?: number; started?: boolean }>("/admin/tg-sources", { link, game, test });
+export const addTgExtra = (handle: string, postId: number) => api.post<{ ok: true; postId: number }>(`/admin/tg-posts/${encodeURIComponent(handle)}/${postId}/extra`, {});
 export const setTgCurrency = (handle: string, currency: string | null) => api.post<{ ok: true }>(`/admin/tg-sources/${encodeURIComponent(handle)}/currency`, { currency });
 export const setTgPublic = (handle: string, shown: boolean) => api.post<{ ok: true }>(`/admin/tg-sources/${encodeURIComponent(handle)}/public`, { shown });
 export const pauseTgChannel = (handle: string, paused: boolean) => api.post<{ ok: true }>(`/admin/tg-sources/${encodeURIComponent(handle)}/pause`, { paused });
@@ -124,5 +125,5 @@ export const fetchTgCandidates = () => api.get<{ candidates: TgCandidateCh[] }>(
 export const dismissTgCandidate = (h: string) => api.delete(`/admin/tg-sources/candidates/${encodeURIComponent(h)}`);
 export const rereadTgDoubtful = () => api.post<{ ok: true }>("/admin/tg-posts/reread-doubtful");
 export const deleteTgChannel = (handle: string) => api.delete<{ ok: true }>(`/admin/tg-sources/${encodeURIComponent(handle)}`);
-export const fixTgPost = (handle: string, postId: number, body: { kind: "other"; reason?: "Повтор" | "Опитування" | "Підсумок" | "Повернення" | null } | { kind: "bet"; matchId: string; market: "Match Winner" | "Total" | "Handicap" | "Map" | "MapHandicap" | "MapTotal"; side?: 1 | 2; line?: number; over?: boolean; map?: number; odds?: number | null; remember?: boolean; result?: "auto" | "pending" | "Win" | "Loss" | "Void" }) =>
+export const fixTgPost = (handle: string, postId: number, body: { kind: "other"; reason?: "Повтор" | "Опитування" | "Підсумок" | "Повернення" | null } | { kind: "bet"; matchId: string; market: "Match Winner" | "Total" | "Handicap" | "Map" | "MapHandicap" | "MapTotal"; side?: 1 | 2; line?: number; over?: boolean; map?: number; odds?: number | null; remember?: boolean; result?: "auto" | "pending" | "Win" | "Loss" | "Void"; stake?: number | null; currency?: string | null }) =>
   api.post<{ ok: true }>(`/admin/tg-posts/${encodeURIComponent(handle)}/${postId}`, body);

@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { TgAvatar } from "@/components/ads/AdsShared";
 import { useMedia, useOnline } from "@/hooks/useMediaOnline";
 import { DeleteAsk } from "@/components/ads/web/AdsWebShared";
-import { addTgChannel, archiveTgChannel, deleteTgChannel, fetchTgStats, resolveTgPost, rereadTgChannel, rereadTgPost, rereadTgDoubtful, bulkTgInfo, fetchTgPostsPage, fetchTgCandidates, dismissTgCandidate, type TgCandidateCh, fetchTgSlips, type TgSlip, type TgStats, fetchTgMatches, fetchTgPosts, fetchTgSources, fetchTgUnrecognized, fetchTgSample, checkTgPost, fixTgPost, pauseTgChannel, setTgCurrency, setTgPublic, previewTgChannel, refreshTgChannel, runTgGolden,
+import { addTgChannel, archiveTgChannel, deleteTgChannel, fetchTgStats, resolveTgPost, rereadTgChannel, rereadTgPost, rereadTgDoubtful, bulkTgInfo, fetchTgPostsPage, fetchTgCandidates, dismissTgCandidate, type TgCandidateCh, fetchTgSlips, type TgSlip, type TgStats, fetchTgMatches, fetchTgPosts, fetchTgSources, fetchTgUnrecognized, fetchTgSample, checkTgPost, fixTgPost, pauseTgChannel, addTgExtra, setTgCurrency, setTgPublic, previewTgChannel, refreshTgChannel, runTgGolden,
   type TgChannel, type TgList, type TgMatch, type TgPost, type TgPreview } from "@/lib/tgSourcesApi";
 
 /** «Telegram-джерела»: public t.me channels we read, what we made of their posts, the posts we did not understand (design «Telegram-джерела», phone first). */
@@ -81,9 +81,9 @@ function CurrencyRow({ handle, value, onSaved }: { handle: string; value: string
     finally { setBusy(false); }
   };
   return (
-    <label className="v3-tg-curset"><span>Валюта квитків<small>{value ? "задано вручну" : "як на квитку"}</small></span>
+    <label className="v3-tg-curset" title={value ? "Валюту задано вручну для всіх квитків каналу" : "Валюта — як на квитку"}><span>Валюта квитків</span>
       <select value={value || ""} disabled={busy} onChange={(e) => void save(e.target.value)} aria-label="Валюта квитків каналу">
-        <option value="">Як на квитку</option><option value="RUB">₽ рублі</option><option value="UAH">₴ гривні</option><option value="USD">$ долари</option><option value="USDT">USDT</option><option value="EUR">€ євро</option><option value="KZT">₸ тенге</option>
+        <option value="">як на квитку</option><option value="RUB">₽ рублі</option><option value="UAH">₴ гривні</option><option value="USD">$ долари</option><option value="USDT">USDT</option><option value="EUR">€ євро</option><option value="KZT">₸ тенге</option>
       </select>
     </label>
   );
@@ -359,6 +359,9 @@ export default function Telegram() {
   const [delAsk, setDelAsk] = useState<TgChannel | null>(null);
   const [day, setDay] = useState<{ ch: TgChannel; i: number } | null>(null);
   const [sort, setSort] = useState<"new" | "roi" | "win" | "honest">("new");
+  // the channels on the phone: full cards, a compact list, small cards two in a row (remembered)
+  const [chView, setChView] = useState<"full" | "list" | "mini">(() => { try { const v = localStorage.getItem("v3-tg-chview"); return v === "list" || v === "mini" ? v : "full"; } catch { return "full"; } });
+  const pickChView = (v: "full" | "list" | "mini") => { setChView(v); try { localStorage.setItem("v3-tg-chview", v); } catch { /* private mode */ } };
   const [readersOpen, setReadersOpen] = useState(() => { try { return localStorage.getItem("v3-tg-readers") === "1"; } catch { return false; } });
   const golden = async () => { try { await runTgGolden(); toast.success("Перевіряємо читачів", { description: "≈6 с на запит — результат тут же" }); setTimeout(() => void load(), 1_500); } catch (e) { toast.error("Не вдалося запустити", { description: (e as Error).message }); } };
   // posts of a channel the admin has seen (its total when the sheet was last opened): the card shows how many came since
@@ -511,8 +514,7 @@ export default function Telegram() {
   const chBody = (ch: TgChannel, web: boolean) => (<>
             {ch.status === "block" ? <p className="v3-tg-warn">Заблоковано в «Підтримці». Пости не збираємо, статистику не показуємо.</p>
               : ch.status === "err" ? <p className="v3-tg-warn is-bad">{ch.error}. Перевірте, чи канал публічний і чи не змінив нікнейм.</p> : null}
-            {ch.status !== "block" && !ch.money?.length && <div className="v3-tg-bank is-empty"><div className="v3-tg-bankh"><span>Гроші каналу за квитками</span><b>—</b></div><small className="v3-tg-bankn">Квитків із сумою ставки ще не було — гроші порахуємо, коли канал покаже квиток зі ставкою.</small></div>}
-            {ch.status !== "block" && <CurrencyRow handle={ch.handle} value={ch.currency ?? null} onSaved={() => void load()} />}
+            {ch.status !== "block" && !ch.money?.length && <div className="v3-tg-bank is-empty"><div className="v3-tg-bankh"><span>Гроші каналу за квитками</span><b>—</b></div><small className="v3-tg-bankn">Квитків із сумою ставки ще не було — гроші порахуємо, коли канал покаже квиток зі ставкою.</small><CurrencyRow handle={ch.handle} value={ch.currency ?? null} onSaved={() => void load()} /></div>}
             {!!ch.money?.length && ch.money.map((m, mi) => { const c = CUR[m.currency] || m.currency, f = (n?: number) => `${(n || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${c}`;
               // every bet of the channel is counted here — the ones without a sum («без суми») only by number (on the first currency's card)
               const sum = (k: "bets" | "wins" | "losses" | "openBets") => (ch.money || []).reduce((a, x) => a + (x[k] ?? 0), 0);
@@ -528,6 +530,7 @@ export default function Telegram() {
                 </div>
                 {m.roi != null && <small className="v3-tg-bankn">Окупність грошей <b className={tone(m.roi)}>{pct(m.roi)}</b> — прибуток на кожні 100 поставлених, великі ставки важать більше</small>}
                 {!!m.openBets && <small className="v3-tg-bankn">Ще в грі: {f(m.open)} · {m.openBets} {plural(m.openBets, "ставка", "ставки", "ставок")}</small>}
+                {mi === 0 && <CurrencyRow handle={ch.handle} value={ch.currency ?? null} onSaved={() => void load()} />}
               </div>
             ); })}
             {web ? (ch.status !== "block" && <div className="v3-tgw-two"><SlipList key={ch.handle} handle={ch.handle} title={ch.title || at(ch.handle)} wide /><button type="button" className="v3-tg-slipt" onClick={() => setMore(true)}><BarChart3 size={16} aria-hidden="true" />Статистика</button></div>) : ch.status !== "block" && <SlipList key={ch.handle} handle={ch.handle} title={ch.title || at(ch.handle)} />}
@@ -619,7 +622,7 @@ export default function Telegram() {
               {p.photos?.length ? <Shots urls={p.photos.slice(0, 1)} /> : null}
               {p.kind === "bet" && p.team1 && <b className="v3-tgw-pgb">{p.team1} — {p.team2} · {MARKET(p)}</b>}
               {(p.text || !p.photos?.length) && <MoreText text={p.text || "—"} cap={!!p.photos?.length} />}
-              <span className="v3-tg-ph"><em className={`v3-tg-st ${KIND(p)[1]}`}>{KIND(p)[0]}</em>{RES(p) && <em className={`v3-tg-st ${RES(p)![1]}`}>{RES(p)![0]}{p.score && !p.slip ? ` · ${p.score}` : ""}</em>}<Marks p={p} /></span>
+              <span className="v3-tg-ph"><em className={`v3-tg-st ${KIND(p)[1]}`}>{KIND(p)[0]}</em>{RES(p) && <em className={`v3-tg-st ${RES(p)![1]}`}>{RES(p)![0]}{p.score && !p.slip ? ` · ${p.score}` : ""}</em>}<Marks p={p} /></span><Legs p={p} />
               <span className="v3-tgw-pgf"><small><b>№{postNo(p)}</b> · {when(p.postedAt)}{p.kind === "bet" && p.odds ? ` · ${odds(p.odds)}` : ""}</small>{READ[p.readBy || ""] ? <i className={`v3-tg-rb is-${p.readBy}`}>{READ[p.readBy!]}</i> : null}</span>
               <button type="button" className="v3-tgw-pgfix" onClick={() => setFix({ ...p, title: wCh.title })}>{p.kind === "unknown" ? "Розібрати" : "Змінити розбір"}</button>
             </li>
@@ -631,7 +634,7 @@ export default function Telegram() {
               <span className="v3-tgw-pm">
                 <b>{p.kind === "bet" && p.team1 ? `${p.team1} — ${p.team2} · ${MARKET(p)}` : (p.text || "Скрін без підпису").slice(0, 120)}</b>
                 {p.kind === "bet" && p.text && <small>{p.text.slice(0, 140)}</small>}
-                <span className="v3-tg-ph"><em className={`v3-tg-st ${KIND(p)[1]}`}>{KIND(p)[0]}</em>{RES(p) && <em className={`v3-tg-st ${RES(p)![1]}`}>{RES(p)![0]}{p.score && !p.slip ? ` · ${p.score}` : ""}</em>}<Marks p={p} /></span>
+                <span className="v3-tg-ph"><em className={`v3-tg-st ${KIND(p)[1]}`}>{KIND(p)[0]}</em>{RES(p) && <em className={`v3-tg-st ${RES(p)![1]}`}>{RES(p)![0]}{p.score && !p.slip ? ` · ${p.score}` : ""}</em>}<Marks p={p} /></span><Legs p={p} />
               </span>
               <span className="v3-tgw-pr"><b>№{postNo(p)}</b><small>{when(p.postedAt)}{p.kind === "bet" && p.odds ? ` · ${odds(p.odds)}` : ""}</small>{READ[p.readBy || ""] ? <i className={`v3-tg-rb is-${p.readBy}`}>{READ[p.readBy!]}</i> : null}<button type="button" onClick={() => setFix({ ...p, title: wCh.title })}>{p.kind === "unknown" ? "Розібрати" : "Змінити розбір"}</button></span>
             </li>
@@ -792,8 +795,30 @@ export default function Telegram() {
             {data.tme?.limitedUntil && <p className="v3-tg-tme">Telegram тимчасово обмежив наші запити — збір продовжиться о {hhmm(data.tme.limitedUntil)}. Паузи між каналами збільшено.</p>}
             <Candidates onAdd={(h) => { setAddLink(`https://t.me/${h}`); setAddOpen(true); }} />
             {readerEl}
-            {data.channels.length > 1 && <div className="v3-mxp-bar v3-tg-sortbar"><div className="v3-mxp-days" role="group" aria-label="Сортування">{([["new", "Нові"], ["roi", "ROI"], ["win", "Вінрейт"], ["honest", "Чесність"]] as const).map(([k, l]) => { const nn = k === "new" ? data.channels.reduce((x, c) => x + Math.max(0, chSeen[c.handle] != null ? (c.all?.posts ?? 0) - chSeen[c.handle] : 0), 0) : 0; return <button key={k} type="button" className={sort === k ? "is-on" : ""} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}{nn ? <b>{nn > 99 ? "99+" : nn}</b> : null}</button>; })}</div></div>}
-            {[...data.channels].sort((x, y) => sort === "roi" ? (y.all?.ours?.roi ?? y.all?.roi ?? -1e9) - (x.all?.ours?.roi ?? x.all?.roi ?? -1e9) : sort === "win" ? (y.all?.winrate ?? -1) - (x.all?.winrate ?? -1) : sort === "honest" ? (y.all?.honesty ?? -1) - (x.all?.honesty ?? -1) : 0).map((c, i) => { const mx = Math.max(1, ...c.days); const A = c.all; const wk = c.days.reduce((x, n) => x + n, 0); return (
+            {data.channels.length > 1 && <div className="v3-mxp-bar v3-tg-sortbar"><div className="v3-mxp-days" role="group" aria-label="Сортування">{([["new", "Нові"], ["roi", "ROI"], ["win", "Вінрейт"], ["honest", "Чесність"]] as const).map(([k, l]) => { const nn = k === "new" ? data.channels.reduce((x, c) => x + Math.max(0, chSeen[c.handle] != null ? (c.all?.posts ?? 0) - chSeen[c.handle] : 0), 0) : 0; return <button key={k} type="button" className={sort === k ? "is-on" : ""} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}{nn ? <b>{nn > 99 ? "99+" : nn}</b> : null}</button>; })}</div>
+              <div className="v3-mxp-view v3-tg-chview" role="group" aria-label="Вигляд каналів">{([["full", "Картки", Ticket], ["list", "Списком", List], ["mini", "Міні-картки", LayoutGrid]] as const).map(([k, l, I]) => <button key={k} type="button" className={chView === k ? "is-on" : ""} aria-pressed={chView === k} aria-label={l} onClick={() => pickChView(k)}><I size={15} aria-hidden="true" /></button>)}</div></div>}
+            {chView !== "full" && (() => {
+              const list = [...data.channels].sort((x, y) => sort === "roi" ? (y.all?.ours?.roi ?? y.all?.roi ?? -1e9) - (x.all?.ours?.roi ?? x.all?.roi ?? -1e9) : sort === "win" ? (y.all?.winrate ?? -1) - (x.all?.winrate ?? -1) : sort === "honest" ? (y.all?.honesty ?? -1) - (x.all?.honesty ?? -1) : 0);
+              const money = (c: TgChannel) => { const u = usdOf(c.money); return u == null ? null : <b className={tone(u)}>{cash(Math.abs(u) >= 10 ? Math.round(u) : u, "USD")}</b>; };
+              const nNew = (c: TgChannel) => (chSeen[c.handle] != null ? (c.all?.posts ?? 0) - chSeen[c.handle] : 0);
+              const av = (c: TgChannel) => <span className="v3-tg-av is-s"><TgAvatar handle={c.handle} name={c.title || c.handle} color={colorOf(c.handle)} />{nNew(c) > 0 ? <i className="v3-tg-new">{nNew(c) > 99 ? "99+" : nNew(c)}</i> : null}</span>;
+              const open = (c: TgChannel) => ({ role: "button", tabIndex: 0, "aria-label": `Відкрити ${c.title || c.handle}`, onClick: () => !opening && void openCh(c.handle), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" && !opening) void openCh(c.handle); } });
+              return chView === "list" ? (
+                <div className="v3-tg-clist">{list.map((c) => (
+                  <div key={c.handle} className={`v3-tg-crow${c.status === "run" ? "" : " is-paused"}`} {...open(c)}>
+                    {av(c)}<span className="v3-tg-crn"><b>{c.title || `@${c.handle}`}</b><small>{c.all?.tips ?? 0} {plural(c.all?.tips ?? 0, "прогноз", "прогнози", "прогнозів")}{c.status !== "run" ? " · зупинено" : ""}</small></span>
+                    <span className="v3-tg-crw"><b className={c.all?.winrate == null ? "" : c.all.winrate >= 55 ? "is-ok" : c.all.winrate < 45 ? "is-bad" : ""}>{c.all?.winrate != null ? `${c.all.winrate}%` : "—"}</b><small>вінрейт</small></span>
+                    <span className="v3-tg-crm">{money(c) ?? <b>—</b>}<small>гроші</small></span>
+                  </div>))}</div>
+              ) : (
+                <div className="v3-tg-cmini">{list.map((c) => (
+                  <div key={c.handle} className={`v3-tg-cm${c.status === "run" ? "" : " is-paused"}`} {...open(c)}>
+                    <div className="v3-tg-cmh">{av(c)}<b>{c.title || `@${c.handle}`}</b></div>
+                    <div className="v3-tg-cms"><span><small>Прогнози</small><b>{c.all?.tips ?? 0}</b></span><span><small>Вінрейт</small><b className={c.all?.winrate == null ? "" : c.all.winrate >= 55 ? "is-ok" : c.all.winrate < 45 ? "is-bad" : ""}>{c.all?.winrate != null ? `${c.all.winrate}%` : "—"}</b></span><span><small>Гроші</small>{money(c) ?? <b>—</b>}</span></div>
+                  </div>))}</div>
+              );
+            })()}
+            {chView === "full" && [...data.channels].sort((x, y) => sort === "roi" ? (y.all?.ours?.roi ?? y.all?.roi ?? -1e9) - (x.all?.ours?.roi ?? x.all?.roi ?? -1e9) : sort === "win" ? (y.all?.winrate ?? -1) - (x.all?.winrate ?? -1) : sort === "honest" ? (y.all?.honesty ?? -1) - (x.all?.honesty ?? -1) : 0).map((c, i) => { const mx = Math.max(1, ...c.days); const A = c.all; const wk = c.days.reduce((x, n) => x + n, 0); return (
               <div key={c.handle} className={`v3-mxp-pc v3-tg-pc${c.status === "run" ? "" : " is-paused"}${opening === c.handle ? " is-opening" : ""}`} style={{ animationDelay: `${i * 60}ms` }} role="button" tabIndex={0} aria-label={`Відкрити ${c.title || c.handle}`} onClick={() => !opening && void openCh(c.handle)} onKeyDown={(e) => { if (e.key === "Enter" && !opening) void openCh(c.handle); }}>
                 <div className="v3-mxp-ph">
                   <span className="v3-tg-av is-s"><TgAvatar handle={c.handle} name={c.title || c.handle} color={colorOf(c.handle)} />{(() => { const n = chSeen[c.handle] != null ? (A?.posts ?? 0) - chSeen[c.handle] : 0; return n > 0 ? <i className="v3-tg-new" aria-label={`${n} ${plural(n, "новий пост", "нові пости", "нових постів")}`}>{n > 99 ? "99+" : n}</i> : null; })()}</span>
@@ -1098,12 +1123,14 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
   const [line, setLine] = useState("2.5");
   const [over, setOver] = useState(true);
   const [kf, setKf] = useState("");
+  const [sum, setSum] = useState("");
   const [remember, setRemember] = useState(false);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!post) return;
     setMatch(post.matchId && post.team1 && post.team2 ? { id: post.matchId, game: (post.game as TgMatch["game"]) || "cs2", team1: post.team1, team2: post.team2, start: "" } : null);
     setPickM(!post.matchId); setQ(""); setLine("2.5"); setOver(true); setRemember(false);
+    setSum(post.stake != null ? String(post.stake) : "");
     // the odds: the slip's own (payout ÷ stake) when it shows both, else what was read
     const so = slipOdds(post);
     setKf(so && !post.fixedBy ? String(so) : post.odds ? String(post.odds) : so ? String(so) : "");
@@ -1152,16 +1179,26 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
         if (!match) { toast.error("Оберіть матч"); setSaving(false); return; }
         const o = kf.trim() ? Number(kf.replace(",", ".")) : null;
         const ln = Math.abs(Number(line.replace(",", ".")) || 1.5);
-        await fixTgPost(post.handle, post.postId, mk === "total" ? { kind: "bet", matchId: match.id, market: "Total", line: Number(line.replace(",", ".")) || 2.5, over, odds: o, result: res }
-          : mk === "hcp" ? { kind: "bet", matchId: match.id, market: "Handicap", side, line: plus ? ln : -ln, odds: o, result: res }
-          : mk === "map" && mapK === "hcp" ? { kind: "bet", matchId: match.id, market: "MapHandicap", side, map: mapN, line: plus ? ln : -ln, odds: o, result: res }
-          : mk === "map" && mapK === "total" ? { kind: "bet", matchId: match.id, market: "MapTotal", map: mapN, line: ln, over, odds: o, result: res }
-          : mk === "map" ? { kind: "bet", matchId: match.id, market: "Map", side, map: mapN, odds: o, result: res }
-          : { kind: "bet", matchId: match.id, market: "Match Winner", side: mk === "p2" ? 2 : 1, odds: o, remember, result: res });
+        // the sum: what the admin typed (empty — none); unchanged — not sent
+        const st = sum.trim() ? Number(sum.replace(/\s/g, "").replace(",", ".")) || null : null, money = String(post.stake ?? "") === sum.trim() ? {} : { stake: st };
+        await fixTgPost(post.handle, post.postId, mk === "total" ? { kind: "bet", matchId: match.id, market: "Total", line: Number(line.replace(",", ".")) || 2.5, over, odds: o, result: res, ...money }
+          : mk === "hcp" ? { kind: "bet", matchId: match.id, market: "Handicap", side, line: plus ? ln : -ln, odds: o, result: res, ...money }
+          : mk === "map" && mapK === "hcp" ? { kind: "bet", matchId: match.id, market: "MapHandicap", side, map: mapN, line: plus ? ln : -ln, odds: o, result: res, ...money }
+          : mk === "map" && mapK === "total" ? { kind: "bet", matchId: match.id, market: "MapTotal", map: mapN, line: ln, over, odds: o, result: res, ...money }
+          : mk === "map" ? { kind: "bet", matchId: match.id, market: "Map", side, map: mapN, odds: o, result: res, ...money }
+          : { kind: "bet", matchId: match.id, market: "Match Winner", side: mk === "p2" ? 2 : 1, odds: o, remember, result: res, ...money });
       }
       toast.success(to === "other" ? `Позначено: ${KINDS.find((k) => k[0] === kind)?.[1] || "інфо"}` : "Прогноз збережено", { description: kind === "bet" && match ? `${match.team1} — ${match.team2}` : undefined });
       onDone();
     } catch (e) { toast.error("Не вдалося зберегти", { description: (e as Error).message }); }
+    finally { setSaving(false); }
+  };
+  // two bets on one screenshot: the second as its own post, filled the same way
+  const addExtra = async () => {
+    if (!post) return;
+    setSaving(true);
+    try { await addTgExtra(post.handle, post.postId); toast.success("Додано ще одну ставку", { description: "Вона з’явиться серед постів як «Нерозпізнаний» — оберіть матч і ставку" }); onDone(); }
+    catch (e) { toast.error("Не вдалося додати", { description: (e as Error).message }); }
     finally { setSaving(false); }
   };
   const opt = (k: typeof mk, label: string, sub?: string) => <button key={k} type="button" role="radio" aria-checked={mk === k} className={`v3-tg-ropt${mk === k ? " is-on" : ""}`} onClick={() => setMk(k)}><i aria-hidden="true" /><span>{label}</span>{sub && <small>{sub}</small>}</button>;
@@ -1175,6 +1212,7 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
           {post.text && <div className="v3-tg-ftx">{mark(post.text)}</div>}
           {post.ocr && <details className="v3-tg-ocr"><summary>Прочитано зі скріну</summary><div>{mark(post.ocr)}</div></details>}
           {post.reason && <p className="v3-tg-warn">{post.reason}</p>}
+          {!!post.legs?.length && <div className="v3-tg-flegs"><span className="v3-tg-fl">Експрес · {post.legs.length} {plural(post.legs.length, "подія", "події", "подій")}{post.odds ? ` · кф ${odds(post.odds)}` : ""}</span><Legs p={post} /></div>}
           {post.mismatch && <div className="v3-tg-mm">
             <p>Канал: <b>{post.result === "Win" ? "виграш" : "програш"}</b> · за нашим рахунком{post.score ? ` ${post.score}` : ""}: <b>{post.ourResult === "Win" ? "виграш" : "програш"}</b></p>
             <div className="v3-mxp-acts"><button type="button" className="is-grey" disabled={!online || saving} onClick={() => void resolve("channel")}>Канал правий</button><button type="button" className="is-green" disabled={!online || saving} onClick={() => void resolve("ours")}>Ми праві</button></div>
@@ -1202,9 +1240,13 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
             {(mk === "hcp" || (mk === "map" && mapK === "hcp")) && <div className="v3-tg-seg2">{([[false, "−"], [true, "+"]] as const).map(([v, l]) => <button key={l} type="button" className={plus === v ? "is-on" : ""} aria-label={v ? "Плюсова фора" : "Мінусова фора"} onClick={() => setPlus(v)}>{l}</button>)}</div>}
             <label><span>Лінія</span><input inputMode="decimal" value={line} onChange={(e) => setLine(e.target.value)} /></label>
           </div>}
-          <label className="v3-tg-fodds"><span className="v3-tg-fl">Кофіцієнт</span><input inputMode="decimal" value={kf} onChange={(e) => setKf(e.target.value)} placeholder="Напр. 1.85" /></label>
+          <div className="v3-tg-fpair">
+            <label className="v3-tg-fodds"><span className="v3-tg-fl">Коефіцієнт</span><input inputMode="decimal" value={kf} onChange={(e) => setKf(e.target.value)} placeholder="Напр. 1.85" /></label>
+            <label className="v3-tg-fodds v3-tg-fsum"><span className="v3-tg-fl">Сума</span><span className="v3-tg-fsumi"><input inputMode="decimal" value={sum} onChange={(e) => setSum(e.target.value)} placeholder="Напр. 3308" /><em>{CUR[post.currency || ""] || post.currency || ""}</em></span></label>
+          </div>
           {(() => { const so = slipOdds(post), v = Number(kf.replace(",", ".")); return so && (!v || Math.abs(v - so) > 0.05) ? <p className="v3-tg-kfwarn">На квитку кф <b>{odds(so)}</b> (виплата {post.payout} ÷ ставка {post.stake}){v ? " — введений відрізняється" : ""}<button type="button" onClick={() => setKf(String(so))}>Взяти {odds(so)}</button></p> : null; })()}
           {(mk === "p1" || mk === "p2") && <label className="v3-tg-rem"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><i aria-hidden="true"><Check size={13} strokeWidth={3} /></i>Запам’ятати для каналу: кофіцієнт без команди — ставка на {mk === "p2" ? "другу" : "першу"}</label>}
+          {!post.partOf && post.postId < 1e6 && <button type="button" className="v3-tg-fextra" disabled={!online || saving} onClick={() => void addExtra()}><Plus size={15} aria-hidden="true" />Ще одна ставка з цього скріну</button>}
           <span className="v3-tg-fl">Результат</span>
           <div className="v3-tg-seg3 is-5 v3-tg-resseg" role="radiogroup" aria-label="Результат">{([["auto", "Авто"], ["pending", "Очікує"], ["Win", "Виграш"], ["Loss", "Програш"], ["Void", "Повернення"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={res === k} className={`${res === k ? "is-on" : ""} is-${k}`} onClick={() => setRes(k)}>{l}</button>)}</div>
           <small className="v3-tg-note">«Авто» — з квитка, потім наша перевірка за рахунком. «Очікує» — закриє наша перевірка.</small>
