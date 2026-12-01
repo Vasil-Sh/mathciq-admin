@@ -30,6 +30,8 @@ export interface NavBadges {
   usersExpiring?: number;
   /** posts the Telegram channels got since the admin last opened each (the same count as on the channels' avatars) */
   tgNew?: number;
+  /** Tips where our score and the channel's result disagree (they wait in «Нерозпізнані»). */
+  tgMismatch?: number;
 }
 
 /** New Telegram posts: a channel's posts now minus what it had when the admin last opened it (v3-tg-chseen). */
@@ -66,7 +68,7 @@ export function useNavBadges(currentUser: string | undefined, onAuditPage: boole
       const [t, p] = await Promise.allSettled([api.get<{ tickets?: unknown[]; counts?: { open?: number } }>("/admin/support-tickets?filter=open").then((d) => d.counts?.open ?? d.tickets?.length ?? 0), fetchParsers()]);
       if (cancelled) return;
       if (t.status === "fulfilled") setBadges((b) => ({ ...b, supportOpen: t.value }));
-      fetchTgSources().then((l) => { if (cancelled) return; tgPosts = Object.fromEntries(l.channels.map((c) => [c.handle, c.all?.posts ?? 0])); setBadges((b) => ({ ...b, tgNew: tgNewCount() })); }).catch(() => {});
+      fetchTgSources().then((l) => { if (cancelled) return; tgPosts = Object.fromEntries(l.channels.map((c) => [c.handle, c.all?.posts ?? 0])); setBadges((b) => ({ ...b, tgNew: tgNewCount(), tgMismatch: l.alerts?.mismatches ?? 0 })); }).catch(() => {});
       if (p.status === "fulfilled") {
         const bad = p.value.map((x) => [x, parserHealth(x)] as const).filter(([, h]) => h !== "ok");
         const stopped = p.value.length > 0 && p.value.every((x) => x.paused);

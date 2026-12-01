@@ -6,7 +6,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { useMatchCounts } from "@/lib/navCounts";
 import { TAB_OPTIONS, useTabs } from "@/lib/tabbar";
 
-type Badges = { usersExpiring?: number; supportOpen?: number; matchesError?: boolean; matchesStopped?: boolean; matchesErrorText?: string; tgNew?: number; auditUnseen?: number };
+type Badges = { usersExpiring?: number; supportOpen?: number; matchesError?: boolean; matchesStopped?: boolean; matchesErrorText?: string; tgNew?: number; tgMismatch?: number; auditUnseen?: number };
 type Sub = { label: string; to: string; key: string; icon: typeof Users };
 type Item = { label: string; to: string; icon: typeof Users; group?: "ads" | "matches" | "settings"; subs?: Sub[] };
 
@@ -107,6 +107,8 @@ export default function MobileDrawer({ open, onOpenChange, username, telegram, r
 /** The same alerts as the menu's, on the tab bar's icons: a count, «!» for a parser error, a no-entry sign when every parser is stopped. */
 function tabBadge(key: string, b: Badges) {
   const n = (v: number, label: string, tone = "") => <span className={`v3-tab-badge${tone}`} aria-label={label}>{v > 99 ? "99+" : v}</span>;
+  // a disagreement with our score comes first: it waits for the admin in «Нерозпізнані»
+  if (key === "telegram" && b.tgMismatch) return n(b.tgMismatch, `${b.tgMismatch} розбіжностей з нашим рахунком`);
   if (key === "telegram" && b.tgNew) return n(b.tgNew, `${b.tgNew} нових постів у каналах`);
   if (key === "users" && b.usersExpiring) return n(b.usersExpiring, `${b.usersExpiring} підписок закінчуються найближчими днями`);
   if (key === "support" && b.supportOpen) return n(b.supportOpen, `${b.supportOpen} відкритих звернень`);

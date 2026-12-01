@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock, Download, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import RollingNumber from "@/components/RollingNumber";
@@ -8,13 +8,19 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { TgAvatar } from "@/components/ads/AdsShared";
 import { useMedia, useOnline } from "@/hooks/useMediaOnline";
 import { DeleteAsk } from "@/components/ads/web/AdsWebShared";
-import { addTgChannel, archiveTgChannel, deleteTgChannel, fetchTgStats, resolveTgPost, rereadTgChannel, rereadTgPost, rereadTgDoubtful, bulkTgInfo, fetchTgPostsPage, fetchTgCandidates, dismissTgCandidate, type TgCandidateCh, fetchTgSlips, type TgSlip, type TgStats, fetchTgMatches, fetchTgPosts, fetchTgSources, fetchTgUnrecognized, fetchTgSample, checkTgPost, fixTgPost, pauseTgChannel, addTgExtra, setTgCurrency, setTgPublic, previewTgChannel, refreshTgChannel, runTgGolden,
+import { addTgChannel, archiveTgChannel, deleteTgChannel, exportTgCsv, fetchTgStats, type TgPostQuery, resolveTgPost, rereadTgChannel, rereadTgPost, rereadTgDoubtful, bulkTgInfo, fetchTgPostsPage, fetchTgCandidates, dismissTgCandidate, type TgCandidateCh, fetchTgSlips, type TgSlip, type TgStats, fetchTgMatches, fetchTgPosts, fetchTgSources, fetchTgUnrecognized, fetchTgSample, checkTgPost, fixTgPost, pauseTgChannel, addTgExtra, setTgCurrency, setTgPublic, previewTgChannel, refreshTgChannel, runTgGolden,
   type TgChannel, type TgList, type TgMatch, type TgPost, type TgPreview } from "@/lib/tgSourcesApi";
 
 /** «Telegram-джерела»: public t.me channels we read, what we made of their posts, the posts we did not understand (design «Telegram-джерела», phone first). */
 const COLORS = ["#2aa3e0", "#7c3aed", "#e5484d", "#f97316", "#0ea5e9", "#1f9d55", "#334155"];
 const colorOf = (s: string) => COLORS[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const GAME: Record<string, string> = { cs2: "CS2", dota2: "Dota 2", both: "CS2 · Dota 2" };
+/** The posts' filter: its groups and their values (the bookmakers come from the channel). */
+const PQ_TITLE: Partial<Record<keyof TgPostQuery, string>> = { result: "Результат", book: "Букмекер", stake: "Сума ставки", game: "Гра" };
+const PQ_LABEL: Partial<Record<keyof TgPostQuery, Record<string, string>>> = {
+  result: { Win: "Виграш", Loss: "Програш", open: "У грі", Void: "Повернення" }, book: {},
+  stake: { with: "з сумою", without: "без суми", big: "велика (5× звичайної)" }, game: { cs2: "CS2", dota2: "Dota 2" },
+};
 /** «@handle», or «приватний» for a channel read through our account (handle «priv-<id>»). */
 const at = (h: string) => (h.startsWith("priv-") ? "приватний" : `@${h}`);
 const plural = (n: number, a: string, b: string, c: string) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
@@ -175,7 +181,7 @@ function MoneyWarn({ winrate, profit, currency, biggest }: { winrate: number; pr
 }
 
 function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; onOpenChange: (o: boolean) => void; channels: TgChannel[]; onPick: (h: string) => void }) {
-  type K = "roi" | "win" | "honest" | "money" | "tips";
+  type K = "roi" | "win" | "honest" | "money" | "tips" | "clv" | "odds";
   const [k, setK] = useState<K>("roi");
   const [game, setGame] = useState<"all" | "cs2" | "dota2">("all");
   const [week, setWeek] = useState(false);
@@ -184,10 +190,14 @@ function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; on
   const val = (c: TgChannel, key: K): number | null => week
     ? (key === "roi" ? (wk(c)?.moneyRoi ?? wk(c)?.roi ?? null) : key === "win" ? (wk(c) && wk(c)!.won + wk(c)!.lost ? Math.round((wk(c)!.won / (wk(c)!.won + wk(c)!.lost)) * 100) : null) : key === "tips" ? c.tips7d : null)
     : key === "roi" ? (moneyRoiOf(c) ?? c.all?.ours?.roi ?? c.all?.roi ?? null) : key === "win" ? (c.all?.winrate ?? null) : key === "honest" ? (c.all?.honesty ?? null)
-    : key === "money" ? (c.money?.length ? c.money.reduce((x, m) => x + (m.profitUsd ?? 0), 0) : null) : (c.all?.tips ?? c.tips7d);
+    : key === "money" ? (c.money?.length ? c.money.reduce((x, m) => x + (m.profitUsd ?? 0), 0) : null)
+    // «CLV»: the tips' odds against the price just before the match; «Кф» — the channel's average odds
+    : key === "clv" ? (c.skill?.clv?.avg ?? null) : key === "odds" ? (c.skill?.avgOdds ?? null) : (c.all?.tips ?? c.tips7d);
   const rows = channels.filter((c) => game === "all" || c.game === game || c.game === "both").sort((a, b) => (val(b, k) ?? -1e12) - (val(a, k) ?? -1e12));
   const pctOrDash = (v: number | null) => (v != null ? `${v}%` : "—");
-  const H: [K, string][] = [["roi", "Окупн."], ["win", "Вінрейт"], ["honest", "Чесн."], ["money", "Гроші ≈$"], ["tips", "Прогн."]];
+  const H: [K, string][] = [["roi", "Окупн."], ["clv", "CLV"], ["odds", "Кф"], ["honest", "Чесн."], ["tips", "Прогн."]];
+  const CH: [K, string][] = [["roi", "Окупність"], ["clv", "CLV"], ["win", "Вінрейт"], ["honest", "Чесність"], ["money", "Гроші ≈$"], ["odds", "Сер. кф"], ["tips", "Прогнози"]];
+  const money$ = (v: number | null) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}$${Math.round(Math.abs(v)).toLocaleString("uk-UA")}`);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet">
@@ -198,22 +208,26 @@ function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; on
             <div className="v3-tg-seg" role="group" aria-label="Період"><PillTrack active={week} />{([[false, "Весь час"], [true, "7 днів"]] as const).map(([w, l]) => <button key={l} type="button" className={week === w ? "is-on" : ""} aria-pressed={week === w} onClick={() => setWeek(w)}>{l}</button>)}</div>
           </div>
         </div>
-        <DialogDescription>{game === "all" ? "Усі канали" : game === "cs2" ? "Канали CS2" : "Канали Dota 2"} · {week ? "за 7 днів" : "за весь час"} · натисніть заголовок, щоб сортувати</DialogDescription>
+        <DialogDescription>{game === "all" ? "Усі канали" : game === "cs2" ? "Канали CS2" : "Канали Dota 2"} · {week ? "за 7 днів" : "за весь час"} · натисніть колонку або чіп, щоб сортувати</DialogDescription>
+        <div className="v3-tg-rankc" role="radiogroup" aria-label="Сортувати за">{CH.map(([key, l]) => <button key={key} type="button" role="radio" aria-checked={k === key} className={k === key ? "is-on" : ""} onClick={() => setK(key)}>{l}</button>)}</div>
         <div className="v3-tg-rank" role="table" aria-label="Рейтинг каналів">
           <div className="v3-tg-rankh" role="row"><span role="columnheader">Канал</span>{H.map(([key, l]) => <button key={key} type="button" role="columnheader" aria-sort={k === key ? "descending" : "none"} className={k === key ? "is-on" : ""} onClick={() => setK(key)}>{l}</button>)}</div>
           {!rows.length && <p className="v3-mxw-none">{game === "cs2" ? "Каналів CS2 немає" : "Каналів Dota 2 немає"}</p>}
-          {rows.map((c, i) => { const roi = val(c, "roi"), mon = val(c, "money"); return (
+          {rows.map((c, i) => { const roi = val(c, "roi"), clv = val(c, "clv"), od = val(c, "odds");
+            // sorted by a value not in the table (win rate, money): it shows under the name
+            const sub = k === "win" ? `вінрейт ${pctOrDash(val(c, "win"))}` : k === "money" ? `гроші ${money$(val(c, "money"))}` : c.skill?.copies ? `копіює @${c.skill.copies.from}` : c.skill?.best ? `сильний ${c.skill.best.kind}` : null;
+            return (
             <button key={c.handle} type="button" role="row" className="v3-tg-rankr" onClick={() => onPick(c.handle)}>
-              <span className="n"><i>{i + 1}</i><span className="nn"><b>{c.title || at(c.handle)}</b>{(c.skill?.best || c.skill?.copies) && <small>{c.skill?.copies ? `копіює @${c.skill.copies.from}` : `сильний ${c.skill!.best!.kind}`}</small>}</span></span>
+              <span className="n"><i>{i + 1}</i><span className="nn"><b>{c.title || at(c.handle)}</b>{sub && <small>{sub}</small>}</span></span>
               <span className={tone(roi)}>{pct(roi)}{moneyRoi(c) != null && roi != null && <i className="v3-tg-rankm" title="За грошима квитків"> $</i>}</span>
-              <span>{pctOrDash(val(c, "win"))}</span>
+              <span className={tone(clv)}>{clv == null || week ? "—" : `${clv > 0 ? "+" : clv < 0 ? "−" : ""}${Math.abs(clv).toLocaleString("uk-UA", { maximumFractionDigits: 1 })}%`}</span>
+              <span>{od == null || week ? "—" : od.toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               <span>{pctOrDash(val(c, "honest"))}</span>
-              <span className={tone(mon)}>{mon == null ? "—" : `${mon > 0 ? "+" : mon < 0 ? "−" : ""}$${Math.round(Math.abs(mon)).toLocaleString("uk-UA")}`}</span>
               <span>{val(c, "tips")}</span>
             </button>
           ); })}
         </div>
-        <p className="v3-tg-note">«Окупн.» зі знаком $ — за грошима квитків (великі ставки важать більше), без знака — 1 одиниця на прогноз. «Гроші ≈$» — прибуток за квитками каналу, переведений у долари за курсом дня (USDT = $).{week ? " Чесність і гроші рахуються лише за весь час — за 7 днів там «—»." : ""}</p>
+        <p className="v3-tg-note"><b>CLV</b> — наскільки кф каналу кращий за кф перед стартом матчу: плюс на дистанції означає, що канал бачить ціну раніше за ринок, — найкращий знак, що це не везіння. «Окупн.» зі знаком $ — за грошима квитків (великі ставки важать більше), без знака — 1 одиниця на прогноз. «Гроші ≈$» — прибуток за квитками каналу, переведений у долари за курсом дня (USDT = $).{week ? " Чесність і гроші рахуються лише за весь час — за 7 днів там «—»." : ""}</p>
         <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={() => onOpenChange(false)}>Закрити</button></div>
       </DialogContent>
     </Dialog>
@@ -319,6 +333,64 @@ function CheckSheet({ open, online, onClose, onFix }: { open: boolean; online: b
   );
 }
 
+/** A post in the phone's queue: what to pick in one tap (a match, one of two readings, whose result is right),
+ *  a swipe right — «Правильно» (or the first suggestion), a swipe left — open it to fix. */
+function QueueCard({ p, online, pickMode, picked, onPick, onOpen, onDone }: { p: TgPost; online: boolean; pickMode: boolean; picked: boolean; onPick: () => void; onOpen: () => void; onDone: () => void }) {
+  const [dx, setDx] = useState(0), [busy, setBusy] = useState(false);
+  const start = useRef<{ x: number; y: number; lock: "x" | "y" | null } | null>(null);
+  const tips = (p.suggest || []).filter((x) => !x.dim);
+  // what «Правильно» means for this post (null: nothing to confirm — open it)
+  const right = p.mismatch ? () => resolveTgPost(p.handle, p.postId, "ours")
+    : p.kind === "bet" && p.doubt ? () => checkTgPost(p.handle, p.postId, true)
+    : tips.length === 1 ? () => fixTgPost(p.handle, p.postId, { ...tips[0].fix, result: "auto" }) : null;
+  const run = async (f: () => Promise<unknown>, msg: string) => {
+    setBusy(true);
+    try { await f(); toast.success(msg, { description: p.title || `@${p.handle}` }); onDone(); }
+    catch (e) { toast.error("Не вдалося", { description: (e as Error).message }); setDx(0); }
+    finally { setBusy(false); }
+  };
+  const onDown = (e: React.PointerEvent) => { if (pickMode || busy) return; start.current = { x: e.clientX, y: e.clientY, lock: null }; };
+  const onMove = (e: React.PointerEvent) => {
+    const s0 = start.current; if (!s0) return;
+    const x = e.clientX - s0.x, y = e.clientY - s0.y;
+    if (!s0.lock) { if (Math.abs(x) < 8 && Math.abs(y) < 8) return; s0.lock = Math.abs(x) > Math.abs(y) ? "x" : "y"; }
+    if (s0.lock === "x") setDx(Math.max(-140, Math.min(140, x)));
+  };
+  const onUp = () => {
+    const s0 = start.current; start.current = null;
+    if (!s0 || s0.lock !== "x") return;
+    if (dx > 90 && right && online) { setDx(400); void run(right, "Правильно"); return; }
+    if (dx < -90) { setDx(0); onOpen(); return; }
+    setDx(0);
+  };
+  return (
+    <div className={`v3-tg-swipe${dx > 0 ? " is-right" : dx < 0 ? " is-left" : ""}`}>
+      <span className="v3-tg-swr" aria-hidden="true"><Check size={16} strokeWidth={3} />{right ? "Правильно" : "Відкрийте пост"}</span>
+      <span className="v3-tg-swl" aria-hidden="true"><Pencil size={15} />Виправити</span>
+      <div className={`v3-tg-card v3-tg-un${pickMode ? " is-pick" : ""}${picked ? " is-picked" : ""}`} style={dx ? { transform: `translateX(${dx}px)`, transition: start.current ? "none" : undefined } : undefined}
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { start.current = null; setDx(0); }}>
+        <button type="button" className="v3-tg-unopen" aria-pressed={pickMode ? picked : undefined} onClick={() => { if (Math.abs(dx) > 4) return; if (pickMode) onPick(); else onOpen(); }}>
+          <span className="v3-tg-unh">{pickMode && <i className="v3-tg-pickbox" aria-hidden="true">{picked && <Check size={13} strokeWidth={3} />}</i>}<span className="v3-tg-av is-s"><TgAvatar handle={p.handle} name={p.title || p.handle} color={colorOf(p.handle)} /></span><b>{p.title || `@${p.handle}`}</b><small>{when(p.postedAt)}</small></span>
+          <span className="v3-tg-unb"><Shots urls={p.photos} /><span className="v3-tg-untx">{p.text || (p.photos?.length ? "Скрін без підпису" : "")}</span></span>
+          {p.mismatch ? <em className="v3-tg-st is-bad">Не збігся результат: канал — {p.result === "Win" ? "виграш" : "програш"}, рахунок{p.score ? ` ${p.score}` : ""} — {p.ourResult === "Win" ? "виграш" : "програш"}</em>
+            : <em className="v3-tg-st is-warn">{p.doubt || p.reason || "Не розпізнано"}</em>}
+        </button>
+        {!pickMode && p.mismatch && <div className="v3-tg-qtwo">
+          <button type="button" className="is-dark" disabled={!online || busy} onClick={() => void run(() => resolveTgPost(p.handle, p.postId, "ours"), "Залишили наш рахунок")}>Вірно наш рахунок</button>
+          <button type="button" disabled={!online || busy} onClick={() => void run(() => resolveTgPost(p.handle, p.postId, "channel"), "Залишили результат каналу")}>Вірно канал</button></div>}
+        {!pickMode && !p.mismatch && !!p.suggest?.length && <div className="v3-tg-qopts">
+          <small>{p.kind === "unknown" ? "Мабуть, це матч:" : "Яке прочитання правильне?"}</small>
+          {p.suggest.map((x, i) => (
+            <button key={i} type="button" className={`v3-tg-qopt${x.dim ? " is-dim" : i === 0 ? " is-top" : ""}`} disabled={!online || busy} onClick={() => void run(() => fixTgPost(p.handle, p.postId, { ...x.fix, result: "auto" }), "Розібрано")}>
+              <span><b>{x.label}</b><small>{x.sub}</small></span><em>{x.dim ? "закінчився" : "Так"}</em></button>
+          ))}
+          <button type="button" className="v3-tg-qother" onClick={onOpen}>{p.kind === "unknown" ? "Інший матч…" : "Інакше…"}</button>
+        </div>}
+      </div>
+    </div>
+  );
+}
+
 /** A post's text on a grid card, a few lines with an arrow to read it all or fold it (a screenshot card: the caption under it). */
 function MoreText({ text, cap }: { text: string; cap?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -411,15 +483,29 @@ export default function Telegram() {
   };
   const [pf, setPf] = useState<"all" | "tips" | "pending" | "slips" | "unknown">("all");
   const [plist, setPlist] = useState<{ items: TgPost[]; more: boolean; loading: boolean } | null>(null);
+  // the posts' search and filter in the channel sheet (design «Пости каналу»), the filter sheet
+  const [pq, setPq] = useState<TgPostQuery>({});
+  const [pqText, setPqText] = useState("");
+  const [pqOpen, setPqOpen] = useState(false);
+  const pqOn = Object.values(pq).some(Boolean);
   useEffect(() => { setMore(false); setPf("all"); setPlist(null); }, [sel]);
-  const loadPosts = async (f: typeof pf, append: boolean) => {
+  const loadPosts = async (f: typeof pf, append: boolean, query?: TgPostQuery) => {
     if (!sel) return;
     const cur = append ? plist?.items || posts || [] : [];
     setPlist({ items: cur, more: false, loading: true });
-    try { const r = await fetchTgPostsPage(sel, f, append ? cur[cur.length - 1]?.postedAt : undefined); setPlist({ items: [...cur, ...r.posts], more: !!r.more, loading: false }); }
+    try { const r = await fetchTgPostsPage(sel, f, append ? cur[cur.length - 1]?.postedAt : undefined, query ?? pq); setPlist({ items: [...cur, ...r.posts], more: !!r.more, loading: false }); }
     catch { setPlist({ items: cur, more: false, loading: false }); }
   };
-  const pickPf = (f: typeof pf) => { setPf(f); if (f === "all") setPlist(null); else void loadPosts(f, false); };
+  const pickPf = (f: typeof pf) => { setPf(f); if (f === "all" && !pqOn) setPlist(null); else void loadPosts(f, false); };
+  // a new search or filter: the list read again (the plain «Усі» list when nothing is set)
+  const applyPq = (q: TgPostQuery) => { setPq(q); if (!Object.values(q).some(Boolean) && pf === "all") setPlist(null); else void loadPosts(pf, false, q); };
+  useEffect(() => { const t = setTimeout(() => { if ((pq.q || "") !== pqText.trim()) applyPq({ ...pq, q: pqText.trim() || undefined }); }, 400); return () => clearTimeout(t); }, [pqText]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setPq({}); setPqText(""); }, [sel]);
+  const exportCsv = async () => {
+    if (!sel) return;
+    try { const blob = await exportTgCsv(sel, pq); const name = `tg-${sel}.csv`; const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = name; a.click(); URL.revokeObjectURL(url); toast.success("Файл готовий", { description: name }); }
+    catch (e) { toast.error("Не вдалося вивантажити", { description: (e as Error).message }); }
+  };
   const pickView = (v: "list" | "grid") => { setView(v); try { localStorage.setItem("v3-tg-posts-view", v); } catch { /* private mode */ } };
 
   // «Показувати користувачам»: a test channel goes to the app, or back
@@ -881,13 +967,10 @@ export default function Telegram() {
           : <div className="v3-tg-list">
             {(data?.doubts?.open || data?.doubts?.running) ? <button type="button" className="v3-tg-reread is-blue" disabled={!online || data.doubts.running} onClick={() => void rereadTgDoubtful().then(() => { toast.success("Перечитуємо сумнівні"); setTimeout(() => void load(), 2_000); }).catch((e) => toast.error("Не вдалося", { description: (e as Error).message }))}><RefreshCw size={15} aria-hidden="true" className={data.doubts.running ? "v3-tg-spinic" : ""} />{data.doubts.running ? `Перечитуємо ${data.doubts.done} з ${data.doubts.total}…` : `Перечитати сумнівні · ${data.doubts.open}`}</button> : null}
             <div className="v3-tg-pickbar">{pickMode ? <><span>Вибрано {picked.size}</span><button type="button" onClick={() => setPicked(new Set(unk.map(keyOf)))}>Усі</button><button type="button" onClick={() => { setPickMode(false); setPicked(new Set()); }}>Скасувати</button></> : <button type="button" onClick={() => setPickMode(true)}><Check size={14} aria-hidden="true" />Вибрати кілька</button>}</div>
+            {!pickMode && <p className="v3-tg-swhint"><span aria-hidden="true">↔</span><span>Свайп <b>вправо</b> — «Правильно», <b>вліво</b> — відкрити й виправити. Або одним натиском нижче.</span></p>}
             {unk.map((p) => (
-              <button key={`${p.handle}/${p.postId}`} type="button" className={`v3-tg-card v3-tg-un${pickMode ? " is-pick" : ""}${picked.has(keyOf(p)) ? " is-picked" : ""}`} aria-pressed={pickMode ? picked.has(keyOf(p)) : undefined} onClick={() => (pickMode ? togglePick(p) : setFix(p))}>
-                <span className="v3-tg-unh">{pickMode && <i className="v3-tg-pickbox" aria-hidden="true">{picked.has(keyOf(p)) && <Check size={13} strokeWidth={3} />}</i>}<span className="v3-tg-av is-s"><TgAvatar handle={p.handle} name={p.title || p.handle} color={colorOf(p.handle)} /></span><b>{p.title || `@${p.handle}`}</b><small>{when(p.postedAt)}</small></span>
-                <span className="v3-tg-unb"><Shots urls={p.photos} /><span className="v3-tg-untx">{p.text || (p.photos?.length ? "Скрін без підпису" : "")}</span></span>
-                {p.mismatch ? <em className="v3-tg-st is-bad">Не збігся результат: канал — {p.result === "Win" ? "виграш" : "програш"}, рахунок{p.score ? ` ${p.score}` : ""} — {p.ourResult === "Win" ? "виграш" : "програш"}</em>
-                  : <em className="v3-tg-st is-warn">{p.reason || "Не розпізнано"}</em>}
-              </button>
+              <QueueCard key={`${p.handle}/${p.postId}`} p={p} online={online} pickMode={pickMode} picked={picked.has(keyOf(p))} onPick={() => togglePick(p)} onOpen={() => setFix(p)}
+                onDone={() => { setUnk((u) => u && u.filter((x) => !(x.handle === p.handle && x.postId === p.postId))); void load(); }} />
             ))}
             <p className="v3-tg-note">Розібраний вручну пост рахується в статистиці каналу. «Запам’ятати» додає правило — схожі пости далі розпізнаються самі.</p>
             {pickMode && picked.size > 0 && <div className="v3-tg-pickgo"><button type="button" disabled={!online} onClick={() => void bulkInfo()}>Позначити «Інфо» · {picked.size}</button></div>}
@@ -905,6 +988,12 @@ export default function Telegram() {
                 <button type="button" className={view === "list" ? "is-on" : ""} aria-pressed={view === "list"} aria-label="Списком" onClick={() => pickView("list")}><List size={16} aria-hidden="true" /></button>
                 <button type="button" className={view === "grid" ? "is-on" : ""} aria-pressed={view === "grid"} aria-label="Картками" onClick={() => pickView("grid")}><LayoutGrid size={16} aria-hidden="true" /></button>
               </span></div>
+            <div className="v3-tg-pq">
+              <label className="v3-tg-pqs"><Search size={15} aria-hidden="true" /><input type="search" value={pqText} onChange={(e) => setPqText(e.target.value)} placeholder="Команда або текст поста" aria-label="Пошук постів" />{pqText && <button type="button" aria-label="Очистити" onClick={() => setPqText("")}><X size={14} /></button>}</label>
+              <button type="button" className={`v3-tg-pqf${pqOn && Object.entries(pq).some(([k, v]) => k !== "q" && v) ? " is-on" : ""}`} aria-label="Фільтр постів" onClick={() => setPqOpen(true)}><SlidersHorizontal size={16} aria-hidden="true" />{(() => { const n = Object.entries(pq).filter(([k, v]) => k !== "q" && v).length; return n ? <b>{n}</b> : null; })()}</button>
+              <button type="button" className="v3-tg-pqx" onClick={() => void exportCsv()}><Download size={15} aria-hidden="true" />Експорт</button>
+            </div>
+            {Object.entries(pq).some(([k, v]) => k !== "q" && v) && <div className="v3-tg-pqchips">{(Object.entries(pq) as [keyof TgPostQuery, string][]).filter(([k, v]) => k !== "q" && v).map(([k, v]) => <button key={k} type="button" onClick={() => applyPq({ ...pq, [k]: undefined })}>{PQ_LABEL[k]?.[v] || v}<X size={12} aria-hidden="true" /></button>)}</div>}
             {(() => { const n: Record<string, number | undefined> = { all: ch.all?.posts, tips: ch.all?.tips, pending: ch.all?.pending, slips: (ch.money || []).reduce((x, m) => x + m.bets + (m.openBets ?? 0), 0), unknown: ch.all?.unknown }; return (
             <div className="v3-mxp-bar v3-tg-pfbar"><div className="v3-mxp-days" role="radiogroup" aria-label="Які пости">{([["all", "Усі"], ["tips", "Прогнози"], ["pending", "Очікують"], ["slips", "Квитки"], ["unknown", "Нерозпізнані"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={pf === k} className={pf === k ? "is-on" : ""} onClick={() => pickPf(k)}>{l}{n[k] ? <b>{n[k]}</b> : null}</button>)}</div></div>); })()}
             {(() => { const shown = plist ? plist.items : posts; const canMore = plist ? plist.more : !!posts && posts.length >= 30;
@@ -950,6 +1039,20 @@ export default function Telegram() {
             </button>
             {ch.isTest && <button type="button" className="v3-tg-del" disabled={!online} onClick={() => setDelAsk(ch)}>Видалити тестовий канал</button>}
           </>}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={pqOpen} onOpenChange={setPqOpen}>
+        <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet v3-tg-pqsheet">
+          <DialogTitle>Фільтр постів</DialogTitle>
+          <DialogDescription>{ch?.title || (ch ? at(ch.handle) : "")}</DialogDescription>
+          {(Object.keys(PQ_LABEL) as (keyof TgPostQuery)[]).filter((k) => k !== "q").map((k) => (
+            <div key={k} className="v3-tg-pqg"><small>{PQ_TITLE[k]}</small><div>
+              <button type="button" className={!pq[k] ? "is-on" : ""} onClick={() => setPq({ ...pq, [k]: undefined })}>{k === "stake" ? "Будь-яка" : "Усі"}</button>
+              {(k === "book" ? [...new Map((ch?.bookmakers || []).map((b) => [b.toLowerCase(), b] as const)).entries()] : Object.entries(PQ_LABEL[k] || {})).map(([v, l]) => <button key={v} type="button" className={pq[k] === v ? "is-on" : ""} onClick={() => setPq({ ...pq, [k]: v as never })}>{l}</button>)}
+            </div></div>
+          ))}
+          <div className="v3-tg-pqgo"><button type="button" className="is-grey" onClick={() => { setPqOpen(false); applyPq(pqText.trim() ? { q: pqText.trim() } : {}); }}>Скинути</button><button type="button" className="is-dark" onClick={() => { setPqOpen(false); applyPq(pq); }}>Показати пости</button></div>
         </DialogContent>
       </Dialog>
 
@@ -1099,7 +1202,18 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
       <div className="v3-tgs-tiles">{tiles.map((t) => <div key={t.k} className={`v3-tgs-tile is-${t.k}`}><span>{t.l}</span><b className={t.c}>{t.v}</b><small>{t.n}</small></div>)}</div>
       {warn}
       <div className="v3-tgs-main">{chart}{(months || chase || big) && <div className="v3-tgs-side">{months}{big}{chase}</div>}</div>
+      {(st.honesty || st.clv) && <div className="v3-tgs-two">
+        {st.honesty && <div className="v3-tgs-card v3-tgs-hon"><span className="v3-tgs-hh"><b className="v3-tgs-h">Що канал робить із програшами</b>{st.honesty.score != null && <strong className={st.honesty.score >= 90 ? "is-ok" : st.honesty.score < 75 ? "is-bad" : "is-mid"} title="Частка розрахованих прогнозів без цих випадків">{st.honesty.score}%</strong>}</span>
+          <small>Чи не ховає програші: справа — частка розрахованих прогнозів, з якими все чесно</small>
+          <div className="v3-tgs-hg">{([[st.honesty.deletedAfterLoss, "видалив після програшу", "is-bad"], [st.honesty.editedAfterLoss, "змінив текст після програшу", "is-mid"], [st.honesty.claimedWin, "✅ на пості, а ми бачимо програш", "is-bad"], [st.honesty.notClosed, "не закрив — перевірили ми", ""]] as const).map(([v, l, c]) => <span key={l} className={v ? c : ""}><b>{v}</b><small>{l}</small></span>)}</div></div>}
+        {st.clv && <div className="v3-tgs-card v3-tgs-clv"><b className="v3-tgs-h">Кф каналу проти ринку (CLV)</b>
+          <span className="v3-tgs-clvv"><strong className={tone(st.clv.avg)}>{st.clv.avg > 0 ? "+" : st.clv.avg < 0 ? "−" : ""}{Math.abs(st.clv.avg).toLocaleString("uk-UA", { maximumFractionDigits: 1 })}%</strong><span>середня перевага кф над кф перед стартом · {st.clv.n} {plural(st.clv.n, "ставка", "ставки", "ставок")}</span></span>
+          <i className="v3-tgs-clvb" aria-hidden="true"><em style={{ width: `${st.clv.better}%` }} /></i>
+          <small>{st.clv.better}% ставок — за кращим кф, ніж був перед матчем.{st.clv.n < 30 ? " Висновок надійний від 30 ставок." : st.clv.avg > 0 ? " Канал справді бачить ціну раніше за ринок." : ""}</small></div>}
+      </div>}
       {(st.byGame.length > 0 || st.byMarket.length > 0) && <div className="v3-tgs-two">{rows("Вінрейт за грою", st.byGame)}{rows("Вінрейт за ставкою", st.byMarket)}</div>}
+      {(!!st.byTier?.length || !!st.byOdds?.length) && <div className="v3-tgs-two">{rows("За рівнем турніру", st.byTier || [])}{rows("За коефіцієнтом", st.byOdds || [])}</div>}
+      {(st.byWeekday?.length ?? 0) > 1 && <div className="v3-tgs-two">{rows("За днем тижня", st.byWeekday || [])}</div>}
       {st.summaries.length > 0 && <div className="v3-tgs-card v3-tg-claims"><b className="v3-tgs-h">Підсумки каналу і наші дані</b>
         {st.summaries.map((x) => <p key={x.at}>{when(x.at)}{x.period ? ` · ${x.period}` : ""}: канал <b>{x.claimed.won ?? "?"}/{x.claimed.total ?? "?"}</b> · у нас <b className={x.claimed.won != null && x.ours.total && x.claimed.won > x.ours.won ? "is-bad" : ""}>{x.ours.won}/{x.ours.total}</b></p>)}
       </div>}

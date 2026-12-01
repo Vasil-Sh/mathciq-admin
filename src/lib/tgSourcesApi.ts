@@ -7,7 +7,7 @@ export interface TgChannel {
   /** A private channel (handle «priv-<id>») read through our Telegram account: its invite hash. */
   invite?: string | null;
   /** Skill: CLV (its odds against the closing odds), its best / worst kind of bet, whom it copies. */
-  skill?: { clv: { avg: number; n: number } | null; best: { kind: string; n: number; roi: number } | null; worst: { kind: string; n: number; roi: number } | null; copies: { from: string; n: number } | null };
+  skill?: { clv: { avg: number; n: number; better?: number } | null; avgOdds?: number | null; best: { kind: string; n: number; roi: number } | null; worst: { kind: string; n: number; roi: number } | null; copies: { from: string; n: number } | null };
   /** The bookmakers its slips come from, most used first. */
   bookmakers?: string[];
   /** The currency of its slips set by the admin (a site's coins are roubles); null = as read. */
@@ -78,6 +78,8 @@ export interface TgPost {
   bookmaker?: string | null;
   /** The bookmaker's id of the bet on the slip, and the series score when the tip was posted during the match. */
   slipId?: string | null; liveScore?: string | null;
+  /** In the queue: what to pick in one tap — a match of the team the post names, or one of two readers' readings (the fix to send). */
+  suggest?: { label: string; sub: string; dim?: boolean; fix: { kind: "bet"; matchId: string; market: "Match Winner" | "Total" | "Handicap" | "Map" | "MapHandicap" | "MapTotal"; side?: 1 | 2; line?: number; over?: boolean; map?: number; odds?: number | null } }[];
   /** This post replies to the post #replyTo of the channel. */
   replyTo?: number | null;
 }
@@ -108,6 +110,14 @@ export interface TgStats {
   chart: { day: string; claimed: number; ours: number }[];
   byGame: { name: string; won: number; lost: number; winrate: number; roi: number | null }[];
   byMarket: { name: string; won: number; lost: number; winrate: number; roi: number | null }[];
+  /** By the odds band, the tournament's tier and weekdays / the weekend. */
+  byOdds?: { name: string; won: number; lost: number; winrate: number; roi: number | null }[];
+  byTier?: { name: string; won: number; lost: number; winrate: number; roi: number | null }[];
+  byWeekday?: { name: string; won: number; lost: number; winrate: number; roi: number | null }[];
+  /** What the channel does with lost tips; score — 100 minus their share of the settled tips (null on fewer than 5). */
+  honesty?: { deletedAfterLoss: number; editedAfterLoss: number; claimedWin: number; notClosed: number; score: number | null };
+  /** The tips' odds against the price just before the match: the mean gain in %, the share at a better price. */
+  clv?: { n: number; avg: number; better: number } | null;
   streaks: { best: number; worst: number; current: number };
   /** The stake after a lost slip against the one after a won slip; chasing — 30%+ more after a loss. */
   /** Newest first, the current month always there: tips, winrate, ROI (1 unit a tip), the slips' money in the main currency. */
@@ -119,7 +129,12 @@ export const fetchTgStats = (handle: string) => api.get<TgStats>(`/admin/tg-sour
 export const runTgGolden = () => api.post<{ ok: true; running: boolean }>("/admin/tg-sources/golden");
 export interface TgSlip { postId: number; postedAt: string; kind: string; reason: string | null; result: "Win" | "Loss" | "Void" | null; slip: string | null; stake: number | null; currency: string | null; payout: number | null; odds: number | null; team1: string | null; team2: string | null; pick: string | null; market: string | null; readBy: string | null; counted: boolean; profit: number | null; why: string | null; /** A tip without a sum: in the winrate, not in the money. */ noStake?: boolean }
 export const fetchTgSlips = (handle: string) => api.get<{ slips: TgSlip[] }>(`/admin/tg-sources/${encodeURIComponent(handle)}/slips`).then((r) => r.slips);
-export const fetchTgPostsPage = (handle: string, filter: string, before?: string) => api.get<{ posts: TgPost[]; more?: boolean }>(`/admin/tg-sources/${encodeURIComponent(handle)}/posts?filter=${filter}${before ? `&before=${encodeURIComponent(before)}` : ""}`);
+/** The posts' search and filter: text, result, bookmaker, the stake, the game. */
+export interface TgPostQuery { q?: string; result?: "Win" | "Loss" | "open" | "Void"; book?: string; stake?: "with" | "without" | "big"; game?: "cs2" | "dota2" }
+const qsOf = (x?: TgPostQuery) => Object.entries(x || {}).filter(([, v]) => v).map(([k, v]) => `&${k}=${encodeURIComponent(String(v))}`).join("");
+export const fetchTgPostsPage = (handle: string, filter: string, before?: string, query?: TgPostQuery) => api.get<{ posts: TgPost[]; more?: boolean }>(`/admin/tg-sources/${encodeURIComponent(handle)}/posts?filter=${filter}${before ? `&before=${encodeURIComponent(before)}` : ""}${qsOf(query)}`);
+/** The channel's posts (the same search and filter) as a CSV file for Excel / Google Sheets. */
+export const exportTgCsv = (handle: string, query?: TgPostQuery) => api.download(`/admin/tg-sources/${encodeURIComponent(handle)}/export.csv?x=1${qsOf(query)}`);
 export const rereadTgPost = (handle: string, postId: number) => api.post<{ ok: true }>(`/admin/tg-posts/${encodeURIComponent(handle)}/${postId}/reread`);
 export const bulkTgInfo = (items: { handle: string; postId: number }[]) => api.post<{ ok: true; n: number }>("/admin/tg-posts/bulk", { items });
 export interface TgCandidateCh { handle: string; seenIn: string[]; mentions: number; lastAt: string }

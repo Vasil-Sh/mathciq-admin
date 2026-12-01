@@ -806,3 +806,78 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-flegs .v3-tg-fl { margin: 0; }
 .v3-tg-fextra { display: flex; align-items: center; justify-content: center; gap: 6px; height: 42px; margin-top: 4px; border: 1px dashed #c9ccd3; border-radius: 12px; background: transparent; color: #3a6df0; font: 600 13.5px Inter, sans-serif; cursor: pointer; }
 .v3-tg-fextra:disabled { opacity: .5; cursor: default; }
+/* the queue on a phone: one tap to sort a post, a swipe right «Правильно», left — open it (the design «Нерозпізнані: розбір одним натиском») */
+.v3-tg-swhint { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: #eef4ff; color: #23418f; font-size: 12.5px; line-height: 1.4; }
+.v3-tg-swhint > span:first-child { font-size: 16px; }
+.v3-tg-swipe { position: relative; border-radius: 16px; overflow: hidden; touch-action: pan-y; }
+.v3-tg-swipe > .v3-tg-swr, .v3-tg-swipe > .v3-tg-swl { position: absolute; inset: 0; display: none; align-items: center; gap: 6px; padding: 0 18px; color: #fff; font-size: 14px; font-weight: 700; }
+.v3-tg-swipe.is-right > .v3-tg-swr { display: flex; background: #1fbf62; }
+.v3-tg-swipe.is-left > .v3-tg-swl { display: flex; justify-content: flex-end; background: #2f7bff; }
+.v3-tg-swipe > .v3-tg-card { position: relative; cursor: default; transition: transform .2s ease; will-change: transform; user-select: none; }
+.v3-tg-unopen { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.v3-tg-qopts { display: flex; flex-direction: column; gap: 8px; }
+.v3-tg-qopts > small { color: #6b7384; font-size: 12px; }
+.v3-tg-qopt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid #e3e6ec; border-radius: 12px; background: #fff; color: #11151c; text-align: left; font: inherit; cursor: pointer; }
+.v3-tg-qopt > span { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.v3-tg-qopt > span b { font-size: 13.5px; font-weight: 600; }
+.v3-tg-qopt > span small { font-size: 11.5px; color: #6b7384; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-tg-qopt > em { flex-shrink: 0; display: grid; place-items: center; height: 30px; padding: 0 12px; border-radius: 9px; background: #f1f3f7; font-style: normal; font-size: 12.5px; font-weight: 600; }
+.v3-tg-qopt.is-top { border-color: #2f7bff; background: #eef4ff; }
+.v3-tg-qopt.is-top > em { background: #2f7bff; color: #fff; }
+.v3-tg-qopt.is-dim { opacity: .55; }
+.v3-tg-qopt:disabled { cursor: default; }
+.v3-tg-qother { align-self: flex-start; height: 30px; padding: 0 2px; border: 0; background: transparent; color: #2f7bff; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.v3-tg-qtwo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v3-tg-qtwo button { height: 40px; border: 0; border-radius: 11px; background: #f1f3f7; color: #11151c; font: 600 13px Inter, sans-serif; cursor: pointer; }
+.v3-tg-qtwo button.is-dark { background: #11151c; color: #fff; }
+.v3-tg-qtwo button:disabled { opacity: .6; }
+/* «Рейтинг каналів»: chips to sort by any value (CLV, the average odds…) */
+.v3-tg-rankc { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.v3-tg-rankc::-webkit-scrollbar { display: none; }
+.v3-tg-rankc button { flex-shrink: 0; height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #fff; color: #11151c; font: 600 13px Inter, sans-serif; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); cursor: pointer; }
+.v3-tg-rankc button.is-on { background: #11151c; color: #fff; }
+.v3-tg-rankr .nn { display: flex; flex-direction: column; min-width: 0; }
+.v3-tg-rankr .nn small { font-size: 10.5px; font-weight: 500; color: #6b7384; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* «Статистика каналу»: honesty and the odds against the market */
+.v3-tgs-hon, .v3-tgs-clv { gap: 10px; }
+.v3-tgs-hh { display: flex; align-items: baseline; justify-content: space-between; }
+.v3-tgs-hh strong { font-size: 22px; font-weight: 600; }
+.v3-tgs-hon > small, .v3-tgs-clv > small { color: #6b7384; font-size: 12px; line-height: 1.4; }
+.v3-tgs-hg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.v3-tgs-hg > span { display: flex; flex-direction: column; gap: 2px; padding: 10px 11px; border-radius: 12px; background: #f5f6f9; }
+.v3-tgs-hg > span b { font-size: 20px; font-weight: 600; }
+.v3-tgs-hg > span small { font-size: 11.5px; line-height: 1.35; color: #6b7384; }
+.v3-tgs-hg > span.is-bad { background: #fde8e6; }
+.v3-tgs-hg > span.is-bad b { color: #c2341f; }
+.v3-tgs-hg > span.is-mid { background: #fdf0e1; }
+.v3-tgs-hg > span.is-mid b { color: #a05a00; }
+.v3-tgs-hh strong.is-ok { color: #1f8a4c; }
+.v3-tgs-hh strong.is-bad { color: #c2341f; }
+.v3-tgs-hh strong.is-mid { color: #a05a00; }
+.v3-tgs-clvv { display: flex; align-items: baseline; gap: 10px; }
+.v3-tgs-clvv strong { font-size: 30px; font-weight: 500; letter-spacing: -.02em; }
+.v3-tgs-clvv span { font-size: 13px; line-height: 1.4; color: #4a5263; }
+.v3-tgs-clvb { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #fde8e6; }
+.v3-tgs-clvb em { display: block; height: 100%; background: #1fbf62; }
+/* «Пости каналу»: search, the filter and the export */
+.v3-tg-pq { display: flex; gap: 8px; margin-top: 10px; }
+.v3-tg-pqs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 14px; background: #fff; color: #6b7384; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); }
+.v3-tg-pqs input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: #11151c; font: 500 15px Inter, sans-serif; outline: none; }
+.v3-tg-pqs input::-webkit-search-cancel-button { display: none; }
+.v3-tg-pqs button { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #eef0f4; color: #4a5263; cursor: pointer; }
+.v3-tg-pqf { position: relative; flex-shrink: 0; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 14px; background: #fff; color: #11151c; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); cursor: pointer; }
+.v3-tg-pqf.is-on { background: #11151c; color: #fff; }
+.v3-tg-pqf b { position: absolute; top: -6px; right: -4px; display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: #2f7bff; color: #fff; font-size: 10.5px; font-weight: 700; }
+.v3-tg-pqx { flex-shrink: 0; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: #fff; color: #11151c; font: 600 13px Inter, sans-serif; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); cursor: pointer; }
+.v3-tg-pqchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.v3-tg-pqchips button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 0; border-radius: 999px; background: #e6eeff; color: #23418f; font: 600 12.5px Inter, sans-serif; cursor: pointer; }
+.v3-tg-pqsheet { display: flex !important; flex-direction: column; gap: 12px; }
+.v3-tg-pqg { display: flex; flex-direction: column; gap: 8px; }
+.v3-tg-pqg > small { font-size: 12.5px; font-weight: 600; color: #4a5263; }
+.v3-tg-pqg > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.v3-tg-pqg button { height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: #fff; color: #11151c; font: 600 13px Inter, sans-serif; box-shadow: 0 1px 2px rgba(16, 24, 40, .06); cursor: pointer; }
+.v3-tg-pqg button.is-on { background: #11151c; color: #fff; }
+.v3-tg-pqgo { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 4px; }
+.v3-tg-pqgo button { height: 48px; border: 0; border-radius: 14px; font: 600 15px Inter, sans-serif; cursor: pointer; }
+.v3-tg-pqgo .is-grey { background: #e3e6ec; color: #11151c; }
+.v3-tg-pqgo .is-dark { background: #11151c; color: #fff; }

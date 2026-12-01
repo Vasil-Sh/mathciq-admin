@@ -39,6 +39,9 @@ export interface PredictionDetail {
   tired: { a: boolean; b: boolean };
   roster?: { a: string | null; b: string | null };
   patch?: { name: string; fresh: boolean } | null;
+  /** The Telegram channels' tips on the match (the good ones first) and whether 3+ good ones agree, with how often that came in. */
+  tg?: { channels: { handle: string; title: string; postId: number; at: string; market: string; pick: string | null; odds: number | null; side: 0 | 1 | 2; roi: number | null; clv: number | null; n: number; good: boolean }[];
+    agreement: { side: 1 | 2; n: number; of: number; rate: { n: number; won: number } } | null } | null;
 }
 /** The long history: OpenDota (Dota 2), Liquipedia (CS2), transfers, the Dota patch. */
 export interface ArchiveStatus {

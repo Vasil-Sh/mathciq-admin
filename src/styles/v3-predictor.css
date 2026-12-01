@@ -280,3 +280,20 @@
 .v3-pr-wl.is-big > small { font-size: 13px; min-width: 32px; }
 .v3-pr-wl.is-big .v3-pr-wlb { height: 8px; }
 .v3-pr-hero-row > span.v3-pr-hero-p > b { font-size: 30px; font-weight: 700; color: #11151c; letter-spacing: -.02em; white-space: nowrap; }
+/* «Канали Telegram про матч»: each channel's bet, its record, the agreement of the good ones */
+.v3-pr-tgh { display: flex; align-items: baseline; gap: 8px; padding: 12px 12px 8px; }
+.v3-pr-tgh b { font-size: 14px; font-weight: 600; }
+.v3-pr-tgh small { margin-left: auto; font-size: 11px; color: var(--pr-t3); }
+.v3-pr-agree { display: flex; align-items: center; gap: 10px; margin: 0 12px 10px; padding: 10px 12px; border-radius: 12px; background: #e3f6ec; color: #1d5b37; font-size: 12.5px; line-height: 1.45; }
+.v3-pr-agree > b { flex-shrink: 0; white-space: nowrap; font-size: 18px; color: var(--pr-g); }
+.v3-pr-tgr { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid #eef0f4; }
+.v3-pr-tgr.is-weak { opacity: .7; }
+.v3-pr-tgav { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; }
+.v3-pr-tgn { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.v3-pr-tgn b { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-pr-tgn small { font-size: 11px; color: var(--pr-t3); }
+.v3-pr-tgp { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0; max-width: 48%; text-align: right; }
+.v3-pr-tgp b { font-size: 12.5px; font-weight: 600; }
+.v3-pr-tgp b.is-a { color: var(--pr-b); }
+.v3-pr-tgp b.is-b { color: #c0392b; }
+.v3-pr-tgp small { font-size: 10.5px; color: var(--pr-t3); }

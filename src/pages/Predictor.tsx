@@ -90,6 +90,15 @@ function Tile({ p, onOpen }: { p: Prediction; onOpen: () => void }) {
   );
 }
 
+const TG_COLORS = ["#2aa3e0", "#7c3aed", "#e5484d", "#f97316", "#0ea5e9", "#1f9d55", "#334155"];
+/** A channel's bet in a few words: «Перемога NAVI», «Карта 2 · NAVI», «Фора NAVI −1,5», «Тотал більше 2,5». */
+const tgMarket = (m: string, pick: string | null) => {
+  const x = /^Map (\d) Winner/.exec(m), h = /^Handicap ([+-][\d.]+)/.exec(m), t = /^Total Maps (Over|Under) ([\d.]+)/.exec(m);
+  const n = (v: string) => v.replace("-", "−").replace(".", ",");
+  return m === "Match Winner" ? `Перемога ${pick || ""}` : x ? `Карта ${x[1]} · ${pick || ""}` : h ? `Фора ${pick || ""} ${n(h[1])}` : t ? `Тотал ${t[1] === "Over" ? "більше" : "менше"} ${n(t[2])}` : `${m}${pick ? ` · ${pick}` : ""}`;
+};
+/** «40 хв тому», «за 2 год» — when the channel posted it. */
+const ago = (at: string) => { const m = Math.round((Date.now() - Date.parse(at)) / 60_000); return m < 60 ? `${Math.max(1, m)} хв тому` : m < 48 * 60 ? `${Math.round(m / 60)} год тому` : `${Math.round(m / 1440)} дн тому`; };
 const WHY_SRC: [keyof Pick<Prediction, "market" | "elo" | "rank" | "pm" | "tg">, string, number][] = [["market", "Букмекери", 0], ["elo", "Форма (Elo)", 1], ["rank", "Рейтинг", 2], ["pm", "Polymarket", 3], ["tg", "Telegram-канали", 4]];
 
 /** The match sheet: the best decision; trust, range and stake; every bet; maps; context; where the chance comes from. */
@@ -157,6 +166,20 @@ function MatchSheet({ p, report, onClose }: { p: Prediction | null; report: Pred
           {mv2 && <span className="is-warn">Кф {p.team2} {mv2}</span>}
           {p.flags.filter((f) => !/лімітом|довіра|BO1 вимкнено|грали вчора|стендін|зміна складу|новий патч/.test(f)).map((f) => <span key={f}>{f}</span>)}
         </div></div>}
+
+        {!!d?.tg?.channels.length && (() => { const t = d.tg!, ag = t.agreement, name = (s: 0 | 1 | 2) => (s === 1 ? p.team1 : s === 2 ? p.team2 : ""); return (
+          <div className="v3-pr-card v3-pr-tgc">
+            <div className="v3-pr-tgh"><b>Канали Telegram про матч</b><small>{t.channels.length} {t.channels.length === 1 ? "канал" : t.channels.length < 5 ? "канали" : "каналів"}</small></div>
+            {ag && <div className="v3-pr-agree"><b>{ag.n} з {ag.of}</b><span><b>Збіг: {ag.n} канали з плюсовим ROI за {name(ag.side)}.</b>{ag.rate.n >= 3 ? ` Такий збіг раніше заходив ${ag.rate.won} з ${ag.rate.n} (${Math.round((ag.rate.won / ag.rate.n) * 100)}%).` : " Історії таких збігів ще мало."}</span></div>}
+            {t.channels.map((c) => (
+              <div key={c.handle} className={`v3-pr-tgr${c.good ? "" : " is-weak"}`}>
+                <span className="v3-pr-tgav" style={{ background: TG_COLORS[[...c.handle].reduce((a, x) => a + x.charCodeAt(0), 0) % TG_COLORS.length] }}>{(c.title || c.handle).replace(/[^\p{L}\p{N}]/gu, "").slice(0, 2).toUpperCase()}</span>
+                <span className="v3-pr-tgn"><b>{c.title}</b><small>{c.n >= 5 && c.roi != null ? `ROI ${c.roi > 0 ? "+" : c.roi < 0 ? "−" : ""}${Math.abs(c.roi)}%` : `мало прогнозів (${c.n})`}{c.clv != null ? ` · CLV ${c.clv > 0 ? "+" : c.clv < 0 ? "−" : ""}${Math.abs(c.clv).toLocaleString("uk-UA")}%` : ""}</small></span>
+                <span className="v3-pr-tgp"><b className={c.side === 1 ? "is-a" : c.side === 2 ? "is-b" : ""}>{tgMarket(c.market, c.pick)}{c.odds ? ` · ${c.odds.toFixed(2).replace(".", ",")}` : ""}</b><small>{ago(c.at)}</small></span>
+              </div>
+            ))}
+            <p className="v3-pr-foot">Канали з плюсовим ROI на 20+ прогнозах ідуть у шанс з вагою за їхнім ROI.</p>
+          </div>); })()}
 
         <div className="v3-pr-card">
           <div className="v3-pr-mh is-src"><b>З чого шанс</b><small>{p.team1}</small><small>{p.team2}</small><small>вага</small></div>
