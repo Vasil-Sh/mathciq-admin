@@ -76,6 +76,8 @@ export interface TgPost {
   /** Why the saved tip is doubtful (the caption, the slip or the money say something else). */
   doubt?: string | null;
   bookmaker?: string | null;
+  /** The bookmaker's id of the bet on the slip, and the series score when the tip was posted during the match. */
+  slipId?: string | null; liveScore?: string | null;
   /** This post replies to the post #replyTo of the channel. */
   replyTo?: number | null;
 }

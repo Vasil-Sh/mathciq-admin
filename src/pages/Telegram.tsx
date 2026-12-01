@@ -50,7 +50,7 @@ function Marks({ p }: { p: TgPost }) {
   if (p.mismatch) m.push([`Розбіжність: за рахунком ${p.ourResult === "Win" ? "виграш" : "програш"}`, "is-bad"]);
   else if (p.settledBy === "ours") m.push(["Перевірено нами", "is-ours"]);
   else if (p.ourResult && p.settledBy === "slip") m.push(["Підтверджено", "is-ours"]);
-  if (p.isLive) m.push(["Ставка наживо", "is-warn"]);
+  if (p.isLive) m.push([p.liveScore ? `Ставка наживо · ${p.liveScore}` : "Ставка наживо", "is-warn"]);
   if (p.oddsHigh && p.ourOdds) m.push([`Кф вище нашого ${odds(p.ourOdds)}`, "is-warn"]);
   if (p.deletedAt) m.push(["Видалено", "is-bad"]);
   if (p.editedAt) m.push(["Змінено", "is-off"]);
