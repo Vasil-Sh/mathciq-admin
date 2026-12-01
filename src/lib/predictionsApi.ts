@@ -16,6 +16,8 @@ export interface Prediction {
   markets: Market[]; best: Market | null; conf: number | null; range: number | null; stakePct: number | null; stake: number | null;
   /** The price when we first recommended it and the last one before the start (CLV). */
   tipCoeff: number | null; closeCoeff: number | null;
+  /** A match being played: the maps' score, the map now played, our chance now. */
+  live?: { score1: number; score2: number; map: number; p1: number } | null;
 }
 export interface Risk { bank: number; currency?: "UAH" | "USD"; kelly: number; maxPct: number; minEdge: number; minConf: number; perDay: number; noBo1: boolean; noAgainstMove: boolean }
 export interface PredictionsReport {
@@ -28,6 +30,8 @@ export interface PredictionsReport {
   misses: { unlucky: number; wrong: number };
   last: { matchId: string; team1: string; team2: string; start: string; label: string | null; verdict: string | null; coeff: number | null; close: number | null; won: boolean | null }[];
   risk: Risk;
+  /** The Telegram channels as a source: their agreement against the market, their chance's Brier against the market's, their weight. */
+  channels?: { agreement: { n: number; won: number; market: number | null } | null; brier: { n: number; tg: number; market: number } | null; weight: number };
   weights: Record<"market" | "elo" | "rank" | "pm" | "tg", number>; learned: boolean;
 }
 export interface PredictionDetail {
@@ -58,3 +62,21 @@ export const fetchPrediction = (id: string) => api.get<PredictionDetail>(`/admin
 export const saveRisk = (r: Partial<Risk>) => api.put<Risk>("/admin/predictions/risk", r);
 export const fetchArchive = () => api.get<ArchiveStatus>("/admin/predictions/archive");
 export const runArchive = () => api.post<{ ok: boolean }>("/admin/predictions/archive", {});
+
+/** «Мої ставки»: the admin's own bets, apart from the predictor's advice. */
+export interface MyBet { id: number; matchId: string; game: string; team1: string; team2: string; start: string | null; key: string; label: string; odds: number; stake: number; currency: string; advised: boolean; closeOdds: number | null; result: "Win" | "Loss" | null }
+export interface MySum { n: number; won: number; lost: number; open: number; openStake: number; profit: number; staked: number; roi: number | null; clv: number | null; clvN: number }
+export interface MyBets { bets: MyBet[]; start: number; currency: string; bank: number; all: MySum; advised: MySum; own: MySum }
+export const fetchMyBets = () => api.get<MyBets>("/admin/my-bets");
+export const addMyBet = (b: { matchId: string; key: string; odds: number; stake: number }) => api.post<MyBet>("/admin/my-bets", b);
+export const deleteMyBet = (id: number) => api.delete<{ ok: true }>(`/admin/my-bets/${id}`);
+
+/** «Тижневий звіт». */
+export interface Weekly {
+  from: string; to: string;
+  mine: MySum & { currency: string };
+  predictor: { matches: number; favourite: number | null; brier: number | null; tips: { won: number; lost: number; roi: number | null }; clv: number | null; best: { kind: string; won: number; lost: number; roi: number } | null; worst: { kind: string; won: number; lost: number; roi: number } | null };
+  channels: { handle: string; title: string; won: number; lost: number; roi: number | null; clv: number | null; inPredictor: boolean }[];
+  reading: { posts: number; checked: number; right: number | null; fixed: number; topFix: string | null; mismatches: number; mismatchesOpen: number };
+}
+export const fetchWeekly = (w: number) => api.get<Weekly>(`/admin/weekly?w=${w}`);

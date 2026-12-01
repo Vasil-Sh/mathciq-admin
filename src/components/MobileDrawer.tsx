@@ -24,6 +24,7 @@ const ITEMS: Item[] = [
   { label: "Матчі", to: "/matches", icon: Gamepad2, group: "matches", subs: ([["matches", "Матчі", CalendarDays], ["parsers", "Парсери", Activity], ["manual", "Додані вручну", List], ["teams", "Команди", Users]] as [string, string, typeof Users][]).map(([k, l, icon]) => ({ key: k, label: l, icon, to: k === "matches" ? "/matches" : `/matches?tab=${k}` })) },
   { label: "Telegram", to: "/telegram", icon: Send },
   { label: "Предиктор", to: "/predictor", icon: Target },
+  { label: "Тижневий звіт", to: "/weekly", icon: CalendarDays },
 ];
 
 /**

@@ -7,6 +7,8 @@ export interface TgChannel {
   /** A private channel (handle «priv-<id>») read through our Telegram account: its invite hash. */
   invite?: string | null;
   /** Skill: CLV (its odds against the closing odds), its best / worst kind of bet, whom it copies. */
+  /** Whether its tips go into the predictor's chance (20+ settled, ROI > 0) — and why not; «weak»: cut out on its own (−20 % on 50+, CLV < 0). */
+  predictor?: { on: boolean; why: string | null; weak?: boolean };
   skill?: { clv: { avg: number; n: number; better?: number } | null; avgOdds?: number | null; best: { kind: string; n: number; roi: number } | null; worst: { kind: string; n: number; roi: number } | null; copies: { from: string; n: number } | null };
   /** The bookmakers its slips come from, most used first. */
   bookmakers?: string[];
@@ -103,6 +105,8 @@ export const rereadTgChannel = (handle: string) => api.post<{ ok: true; posts: n
 export const resolveTgPost = (handle: string, postId: number, who: "channel" | "ours") => api.post<{ ok: true }>(`/admin/tg-posts/${encodeURIComponent(handle)}/${postId}/resolve`, { who });
 export const archiveTgChannel = (handle: string, pages = 5) => api.post<{ ok: true; pages: number }>(`/admin/tg-sources/${encodeURIComponent(handle)}/archive`, { pages });
 export interface TgStats {
+  /** «Профіль каналу»: tips by the hour (Kyiv), the usual and the biggest stake, the losses on odds 2.5+ and the ROI without them. */
+  profile?: { hours: number[]; usualStake: number | null; biggestStake: number | null; currency: string | null; risky: { n: number; won: number; losses: number; riskyLosses: number; roiWithout: number | null } };
   /** The channel's money slip by slip in its main currency: the balance after each settled slip. */
   money?: { currency: string; points: { postId?: number; at: string; balance: number; big?: boolean }[] } | null;
   /** Stakes: the usual (median), the big ones (5×+), the biggest, the worst loss, the money winrate, and the winrate-vs-money warning. */
@@ -144,3 +148,7 @@ export const rereadTgDoubtful = () => api.post<{ ok: true }>("/admin/tg-posts/re
 export const deleteTgChannel = (handle: string) => api.delete<{ ok: true }>(`/admin/tg-sources/${encodeURIComponent(handle)}`);
 export const fixTgPost = (handle: string, postId: number, body: { kind: "other"; reason?: "Повтор" | "Опитування" | "Підсумок" | "Повернення" | null } | { kind: "bet"; matchId: string; market: "Match Winner" | "Total" | "Handicap" | "Map" | "MapHandicap" | "MapTotal"; side?: 1 | 2; line?: number; over?: boolean; map?: number; odds?: number | null; remember?: boolean; result?: "auto" | "pending" | "Win" | "Loss" | "Void"; stake?: number | null; currency?: string | null }) =>
   api.post<{ ok: true }>(`/admin/tg-posts/${encodeURIComponent(handle)}/${postId}`, body);
+
+/** «Хто в кого копіює»: one channel posts the same bet later than another (3+ times). */
+export interface TgCopies { edges: { copier: string; copierTitle: string; src: string; srcTitle: string; n: number; mins: number; share: number }[]; sources: { handle: string; title: string; for: number }[]; copiers: { handle: string; title: string }[] }
+export const fetchTgCopies = () => api.get<TgCopies>("/admin/tg-sources/copies");

@@ -881,3 +881,44 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-pqgo button { height: 48px; border: 0; border-radius: 14px; font: 600 15px Inter, sans-serif; cursor: pointer; }
 .v3-tg-pqgo .is-grey { background: #e3e6ec; color: #11151c; }
 .v3-tg-pqgo .is-dark { background: #11151c; color: #fff; }
+/* «Профіль каналу», «Не впливає на предиктор», «Хто в кого копіює» */
+.v3-tg-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.v3-tg-two .v3-tg-slipt { width: 100%; }
+.v3-tg-slipt.is-soft { background: #e8efff; color: #2f5bd3; box-shadow: none; }
+.v3-tg-nopred { display: flex; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 14px; background: #fdf0e1; color: #7a4a00; font-size: 13px; line-height: 1.45; }
+.v3-tg-nopred > span:first-child { font-size: 15px; }
+.v3-tg-nopred.is-bad { background: #fde8e6; color: #8f2a1d; }
+.v3-tg-nopred.is-ok { background: #e3f6ec; color: #1d5b37; }
+.v3-tg-prof { display: flex !important; flex-direction: column; gap: 10px; }
+.v3-tg-pfc { gap: 10px; }
+.v3-tg-pfg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.v3-tg-pfg > span { display: flex; flex-direction: column; gap: 2px; padding: 10px 11px; border-radius: 12px; background: #f5f6f9; min-width: 0; }
+.v3-tg-pfg > span.is-ok { background: #e3f6ec; }
+.v3-tg-pfg > span.is-bad { background: #fde8e6; }
+.v3-tg-pfg small { font-size: 11px; color: #6b7384; line-height: 1.35; }
+.v3-tg-pfg b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-tg-hours { display: flex; align-items: flex-end; gap: 2px; height: 48px; }
+.v3-tg-hours i { flex: 1; border-radius: 2px; background: #c9d6f7; }
+.v3-tg-hours i.is-peak { background: #3a6df0; }
+.v3-tg-hoursx { display: flex; justify-content: space-between; font-size: 10.5px; color: #6b7384; }
+.v3-tg-pfn { color: #6b7384; font-size: 12px; line-height: 1.4; }
+.v3-tg-pfr { display: flex; align-items: baseline; gap: 10px; }
+.v3-tg-pfr strong { font-size: 28px; font-weight: 500; white-space: nowrap; }
+.v3-tg-pfr strong.is-bad { color: #c2341f; }
+.v3-tg-pfr span { font-size: 13px; color: #4a5263; line-height: 1.4; }
+.v3-tg-pfbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #eef0f4; }
+.v3-tg-pfbar em { display: block; height: 100%; background: #e5484d; }
+.v3-tg-copies { gap: 0; padding: 0 !important; overflow: hidden; }
+.v3-tg-coph { display: flex; justify-content: space-between; padding: 10px 14px 6px; font-size: 11px; color: #6b7384; }
+.v3-tg-copr { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid #eef0f4; }
+.v3-tg-copr > span { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.v3-tg-copn { display: flex; align-items: center; gap: 6px; font-size: 13.5px; min-width: 0; }
+.v3-tg-copn b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-tg-copn b.is-src { color: #2f7bff; }
+.v3-tg-copn i { font-style: normal; color: #6b7384; }
+.v3-tg-copr small { font-size: 11.5px; color: #6b7384; }
+.v3-tg-copr > b { flex-shrink: 0; font-size: 13px; font-weight: 600; }
+.v3-tg-copchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.v3-tg-copchips span { padding: 6px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+.v3-tg-copchips span.is-ok { background: #e3f6ec; color: #1f8a4c; }
+.v3-tg-copchips span.is-bad { background: #fde8e6; color: #c2341f; }

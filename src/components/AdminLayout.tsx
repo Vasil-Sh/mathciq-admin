@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getExpiringWindow } from "@/lib/usersModel";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import PageErrorBoundary from "@/components/PageErrorBoundary";
-import { BarChart3, Bug, Check, ChevronDown, CircleDollarSign, CreditCard, History, KeyRound, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, Search, Settings2, Swords, Users, X, Send, Target } from "lucide-react";
+import { BarChart3, Bug, Check, ChevronDown, CircleDollarSign, CreditCard, History, KeyRound, LayoutDashboard, LogOut, Megaphone, Menu, MessageCircle, Search, Settings2, Swords, Users, X, Send, Target, CalendarDays } from "lucide-react";
 import CommandPalette from "@/components/CommandPalette";
 import { useAuth } from "@/contexts/AuthContext";
 import UserAvatar from "@/components/UserAvatar";
@@ -28,6 +28,7 @@ const navigation: { label: string; href: string; icon: typeof Users; badge?: Nav
   { label: "Матчі", href: "/matches", icon: Swords, badge: "matches" },
   { label: "Telegram", href: "/telegram", icon: Send, badge: "telegram" },
   { label: "Предиктор", href: "/predictor", icon: Target },
+  { label: "Тижневий звіт", href: "/weekly", icon: CalendarDays },
   { label: "Підтримка", href: "/support", icon: MessageCircle, badge: "support" },
   { label: "Налаштування", href: "/settings", icon: Settings2 },
 ];
@@ -171,7 +172,7 @@ function AdminShell() {
 
   return (
     // phone: the light screens set the light canvas from the URL at once — not after their lazy chunk loads (no dark flash between screens)
-    <div className="v3-shell" data-light={/^\/(dashboard|users|payments|matches|bets|banners|support|audit|settings|telegram|predictor)(\/|$)/.test(pathname) ? "" : undefined} data-web={/^\/(dashboard|users|payments|matches|bets|banners|support|audit|settings|telegram|predictor)(\/|$)/.test(pathname) ? "" : undefined}>
+    <div className="v3-shell" data-light={/^\/(dashboard|users|payments|matches|bets|banners|support|audit|settings|telegram|predictor|weekly)(\/|$)/.test(pathname) ? "" : undefined} data-web={/^\/(dashboard|users|payments|matches|bets|banners|support|audit|settings|telegram|predictor|weekly)(\/|$)/.test(pathname) ? "" : undefined}>
       {/* Фон «Зоряний пил»: рідкі крихітні точки ледь мерехтять (дизайн «Основа · фон застосунку») */}
       <StarField />
       <a href="#main-content" className="skip-link">Перейти до вмісту</a>

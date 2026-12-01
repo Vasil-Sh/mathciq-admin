@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock, Download, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock, Download, SlidersHorizontal, UserRound, GitBranch } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import RollingNumber from "@/components/RollingNumber";
@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { TgAvatar } from "@/components/ads/AdsShared";
 import { useMedia, useOnline } from "@/hooks/useMediaOnline";
 import { DeleteAsk } from "@/components/ads/web/AdsWebShared";
-import { addTgChannel, archiveTgChannel, deleteTgChannel, exportTgCsv, fetchTgStats, type TgPostQuery, resolveTgPost, rereadTgChannel, rereadTgPost, rereadTgDoubtful, bulkTgInfo, fetchTgPostsPage, fetchTgCandidates, dismissTgCandidate, type TgCandidateCh, fetchTgSlips, type TgSlip, type TgStats, fetchTgMatches, fetchTgPosts, fetchTgSources, fetchTgUnrecognized, fetchTgSample, checkTgPost, fixTgPost, pauseTgChannel, addTgExtra, setTgCurrency, setTgPublic, previewTgChannel, refreshTgChannel, runTgGolden,
+import { addTgChannel, archiveTgChannel, deleteTgChannel, exportTgCsv, fetchTgCopies, fetchTgStats, type TgCopies, type TgPostQuery, resolveTgPost, rereadTgChannel, rereadTgPost, rereadTgDoubtful, bulkTgInfo, fetchTgPostsPage, fetchTgCandidates, dismissTgCandidate, type TgCandidateCh, fetchTgSlips, type TgSlip, type TgStats, fetchTgMatches, fetchTgPosts, fetchTgSources, fetchTgUnrecognized, fetchTgSample, checkTgPost, fixTgPost, pauseTgChannel, addTgExtra, setTgCurrency, setTgPublic, previewTgChannel, refreshTgChannel, runTgGolden,
   type TgChannel, type TgList, type TgMatch, type TgPost, type TgPreview } from "@/lib/tgSourcesApi";
 
 /** «Telegram-джерела»: public t.me channels we read, what we made of their posts, the posts we did not understand (design «Telegram-джерела», phone first). */
@@ -185,6 +185,7 @@ function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; on
   const [k, setK] = useState<K>("roi");
   const [game, setGame] = useState<"all" | "cs2" | "dota2">("all");
   const [week, setWeek] = useState(false);
+  const [copies, setCopies] = useState(false);
   const wk = (c: TgChannel) => c.all?.week;
   const moneyRoi = (c: TgChannel) => (week ? wk(c)?.moneyRoi ?? null : moneyRoiOf(c));
   const val = (c: TgChannel, key: K): number | null => week
@@ -228,6 +229,8 @@ function RankSheet({ open, onOpenChange, channels, onPick }: { open: boolean; on
           ); })}
         </div>
         <p className="v3-tg-note"><b>CLV</b> — наскільки кф каналу кращий за кф перед стартом матчу: плюс на дистанції означає, що канал бачить ціну раніше за ринок, — найкращий знак, що це не везіння. «Окупн.» зі знаком $ — за грошима квитків (великі ставки важать більше), без знака — 1 одиниця на прогноз. «Гроші ≈$» — прибуток за квитками каналу, переведений у долари за курсом дня (USDT = $).{week ? " Чесність і гроші рахуються лише за весь час — за 7 днів там «—»." : ""}</p>
+        <button type="button" className="v3-tg-reread is-blue" onClick={() => setCopies(true)}><GitBranch size={15} aria-hidden="true" />Хто в кого копіює</button>
+        {copies && <CopiesSheet onClose={() => setCopies(false)} />}
         <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={() => onOpenChange(false)}>Закрити</button></div>
       </DialogContent>
     </Dialog>
@@ -328,6 +331,63 @@ function CheckSheet({ open, online, onClose, onFix }: { open: boolean; online: b
           {p && !done ? <><button type="button" className="is-red" disabled={!online || busy} onClick={() => void answer(false)}>Ні, виправити</button><button type="button" className="is-green" disabled={!online || busy} onClick={() => void answer(true)}>Правильно</button></>
             : <button type="button" className="is-grey" onClick={() => onClose(i > 0)}>Закрити</button>}
         </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** «Профіль каналу» on one screen: strong and weak bets, the usual stake, bookmakers, when it posts, the losses on risky odds, the predictor. */
+function ProfileSheet({ ch, onClose }: { ch: TgChannel; onClose: () => void }) {
+  const [st, setSt] = useState<TgStats | null>(null);
+  useEffect(() => { fetchTgStats(ch.handle).then(setSt).catch(() => setSt(null)); }, [ch.handle]);
+  const pf = st?.profile, cur = pf?.currency ? CUR[pf.currency] || pf.currency : "", mx = Math.max(1, ...(pf?.hours || [1]));
+  const peak = pf ? (() => { let best = 0, at = 0; for (let h = 0; h < 24; h++) { const v = pf.hours[h] + pf.hours[(h + 1) % 24] + pf.hours[(h + 2) % 24]; if (v > best) { best = v; at = h; } } return best ? `${String(at).padStart(2, "0")}:00–${String((at + 3) % 24).padStart(2, "0")}:00` : null; })() : null;
+  const nf = (v: number) => v.toLocaleString("uk-UA", { maximumFractionDigits: 0 });
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet v3-tg-prof">
+        <div className="v3-tg-sh"><span className="v3-tg-av is-l"><TgAvatar handle={ch.handle} name={ch.title || ch.handle} color={colorOf(ch.handle)} /></span><span className="v3-tg-chn"><DialogTitle>{ch.title || at(ch.handle)}</DialogTitle><DialogDescription>Профіль каналу · {ch.all?.tips ?? 0} {plural(ch.all?.tips ?? 0, "прогноз", "прогнози", "прогнозів")}</DialogDescription></span></div>
+        {ch.predictor && <p className={`v3-tg-nopred${ch.predictor.on ? " is-ok" : ch.predictor.weak ? " is-bad" : ""}`}><span aria-hidden="true">{ch.predictor.on ? "✓" : "⏸"}</span><span><b>{ch.predictor.on ? "Впливає на предиктор" : "Не впливає на предиктор."}</b> {ch.predictor.on ? "Його ставки йдуть у шанс з вагою за ROI." : ch.predictor.why}</span></p>}
+        <div className="v3-tgs-card v3-tg-pfc"><b className="v3-tgs-h">Сильне і слабке</b><div className="v3-tg-pfg">
+          <span className="is-ok"><small>Найкраще</small><b>{ch.skill?.best?.kind ?? "—"}</b><small>{ch.skill?.best ? `${ch.skill.best.n} прогнозів · ROI ${ch.skill.best.roi > 0 ? "+" : ""}${ch.skill.best.roi}%` : "мало даних"}</small></span>
+          <span className="is-bad"><small>Найгірше</small><b>{ch.skill?.worst?.kind ?? "—"}</b><small>{ch.skill?.worst ? `${ch.skill.worst.n} прогнозів · ROI ${ch.skill.worst.roi > 0 ? "+" : ""}${ch.skill.worst.roi}%` : "мало даних"}</small></span>
+          <span><small>Звичайна ставка</small><b>{pf?.usualStake != null ? `${nf(pf.usualStake)} ${cur}` : "—"}</b><small>{pf?.biggestStake != null ? `медіана · найбільша ${nf(pf.biggestStake)} ${cur}` : "квитків із сумою мало"}</small></span>
+          <span><small>Букмекери</small><b>{[...new Map((ch.bookmakers || []).map((b) => [b.toLowerCase(), b])).values()].slice(0, 2).join(" · ") || "—"}</b><small>за квитками</small></span>
+        </div></div>
+        {pf && pf.hours.some(Boolean) && <div className="v3-tgs-card v3-tg-pfc"><b className="v3-tgs-h">Коли постить</b>
+          <div className="v3-tg-hours" aria-label="Прогнози за годиною доби">{pf.hours.map((v, h) => <i key={h} title={`${h}:00 — ${v}`} className={v >= mx * 0.7 ? "is-peak" : ""} style={{ height: `${Math.max(4, (v / mx) * 100)}%` }} />)}</div>
+          <div className="v3-tg-hoursx"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+          {peak && <small className="v3-tg-pfn">Найчастіше {peak} (за Києвом).</small>}</div>}
+        {pf && pf.risky.n > 0 && <div className="v3-tgs-card v3-tg-pfc"><b className="v3-tgs-h">Ризиковані кф</b>
+          <span className="v3-tg-pfr"><strong className={pf.risky.riskyLosses / Math.max(1, pf.risky.losses) >= 0.4 ? "is-bad" : ""}>{pf.risky.riskyLosses} з {pf.risky.losses}</strong><span>програшів — на кф 2,5 і вище</span></span>
+          <i className="v3-tg-pfbar" aria-hidden="true"><em style={{ width: `${Math.round((pf.risky.riskyLosses / Math.max(1, pf.risky.losses)) * 100)}%` }} /></i>
+          <small className="v3-tg-pfn">Ставки на кф 2,5+ виграли {pf.risky.won} з {pf.risky.n}{pf.risky.roiWithout != null ? ` — без них ROI каналу був би ${pf.risky.roiWithout > 0 ? "+" : ""}${pf.risky.roiWithout}%` : ""}.</small></div>}
+        {!st && <p className="v3-tg-note">Завантажуємо…</p>}
+        <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={onClose}>Закрити</button></div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** «Хто в кого копіює»: pairs of channels where one posts the same bet later; who is a source, who copies. */
+function CopiesSheet({ onClose }: { onClose: () => void }) {
+  const [c, setC] = useState<TgCopies | null>(null);
+  useEffect(() => { fetchTgCopies().then(setC).catch(() => setC({ edges: [], sources: [], copiers: [] })); }, []);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet">
+        <DialogTitle>Хто в кого копіює</DialogTitle>
+        <DialogDescription>Та сама ставка (матч, ринок, сторона) у двох каналах — хто поставив пізніше, той копіює</DialogDescription>
+        {!c ? <p className="v3-tg-note">Завантажуємо…</p> : !c.edges.length ? <p className="v3-tg-note">Копіювань не знайшли: жоден канал не повторював ставки іншого 3+ рази.</p> : <>
+          <div className="v3-tgs-card v3-tg-copies"><div className="v3-tg-coph"><span>Копіює ← звідки</span><span>частка його ставок</span></div>
+            {c.edges.map((e) => <div key={`${e.copier}/${e.src}`} className="v3-tg-copr"><span><span className="v3-tg-copn"><b>{e.copierTitle}</b><i aria-hidden="true">←</i><b className="is-src">{e.srcTitle}</b></span>
+              <small>{e.n} {plural(e.n, "однакова ставка", "однакові ставки", "однакових ставок")} · в середньому на {e.mins < 60 ? `${e.mins} хв` : `${Math.round(e.mins / 60)} год`} пізніше</small></span><b>{e.share}%</b></div>)}</div>
+          <div className="v3-tgs-card v3-tg-pfc"><b className="v3-tgs-h">Хто перший</b><div className="v3-tg-copchips">
+            {c.sources.map((x) => <span key={x.handle} className="is-ok">{x.title} · джерело для {x.for}</span>)}
+            {c.copiers.map((x) => <span key={x.handle} className="is-bad">{x.title} · копіює</span>)}</div>
+            <small className="v3-tg-pfn">У предикторі ставка копіювальника на той самий матч не рахується вдруге — голос має той, хто поставив першим.</small></div>
+        </>}
+        <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={onClose}>Закрити</button></div>
       </DialogContent>
     </Dialog>
   );
@@ -466,7 +526,7 @@ export default function Telegram() {
   const [seen, setSeen] = useState(() => { try { return JSON.parse(localStorage.getItem("v3-tg-seen") || "{}") as { unknown?: number; mismatches?: number }; } catch { return {}; } });
   const markSeen = () => { const a = data?.alerts; if (!a) return; setSeen(a); try { localStorage.setItem("v3-tg-seen", JSON.stringify(a)); } catch { /* private mode */ } };
   const [view, setView] = useState<"list" | "grid">(readView);
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(false); const [prof, setProf] = useState(false);
   // posts in the sheet: a filter and «Показати ще» (pages of 30)
   const [rankOpen, setRankOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
@@ -659,7 +719,9 @@ export default function Telegram() {
               {ch.skill.best && <p>Найсильніший у ставках {ch.skill.best.kind}: <b className={tone(ch.skill.best.roi)}>{pct(ch.skill.best.roi)}</b>{ch.skill.worst && ch.skill.worst.roi < 0 ? <> · {ch.skill.worst.kind} у мінусі <b className="is-bad">{pct(ch.skill.worst.roi)}</b></> : null}</p>}
               {ch.skill.copies && <p className="is-warn">Копіює <b>@{ch.skill.copies.from}</b> — {ch.skill.copies.n} {plural(ch.skill.copies.n, "прогноз", "прогнози", "прогнозів")} той канал виклав раніше</p>}
             </div>}
-            {!web && <button type="button" className="v3-tg-slipt" onClick={() => setMore(true)}><BarChart3 size={16} aria-hidden="true" />Статистика каналу</button>}
+            {ch.predictor && !ch.predictor.on && <p className={`v3-tg-nopred${ch.predictor.weak ? " is-bad" : ""}`}><span aria-hidden="true">⏸</span><span><b>Не впливає на предиктор.</b> {ch.predictor.why}</span></p>}
+            {!web && <div className="v3-tg-two"><button type="button" className="v3-tg-slipt" onClick={() => setMore(true)}><BarChart3 size={16} aria-hidden="true" />Статистика</button><button type="button" className="v3-tg-slipt is-soft" onClick={() => setProf(true)}><UserRound size={16} aria-hidden="true" />Профіль</button></div>}
+            {prof && <ProfileSheet ch={ch} onClose={() => setProf(false)} />}
             <Dialog open={more} onOpenChange={setMore}>
               <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet v3-tg-statsm">
                 <DialogTitle>Статистика каналу</DialogTitle>

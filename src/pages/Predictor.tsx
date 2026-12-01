@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Filter, LayoutGrid, List, RefreshCw, ShieldCheck, Target, TrendingUp, X } from "lucide-react";
+import { Check, Filter, LayoutGrid, List, Plus, RefreshCw, ShieldCheck, Target, Trash2, TrendingUp, X } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useOnline } from "@/hooks/useMediaOnline";
 import { plural } from "@/lib/dashboardInsights";
-import { fetchArchive, fetchPrediction, fetchPredictions, runArchive, saveRisk, type ArchiveStatus, type Market, type Prediction, type PredictionDetail, type PredictionsReport, type Risk } from "@/lib/predictionsApi";
+import { addMyBet, deleteMyBet, fetchArchive, fetchMyBets, fetchPrediction, fetchPredictions, runArchive, saveRisk, type ArchiveStatus, type MyBets, type MySum, type Market, type Prediction, type PredictionDetail, type PredictionsReport, type Risk } from "@/lib/predictionsApi";
 import "@/styles/v3-predictor.css";
 
 // «Предиктор» (design: the «Предиктор» page of the canvas) — for each match the best bet among all of them, how sure, how much;
 // the learning and the prices as two tiles; the sections as on «Матчі»; days, the game filter and list / cards; the report; the risk limits.
-type Tab = "value" | "safe" | "all" | "report";
+type Tab = "value" | "safe" | "all" | "mine" | "report";
 type Day = "today" | "tomorrow" | "later";
 const LEARN_AFTER = 100;
 const VIEW_KEY = "v3-pr-view";
@@ -104,6 +104,7 @@ const WHY_SRC: [keyof Pick<Prediction, "market" | "elo" | "rank" | "pm" | "tg">,
 /** The match sheet: the best decision; trust, range and stake; every bet; maps; context; where the chance comes from. */
 function MatchSheet({ p, report, onClose }: { p: Prediction | null; report: PredictionsReport | null; onClose: () => void }) {
   const [d, setD] = useState<PredictionDetail | null>(null);
+  const [adding, setAdding] = useState(false);
   useEffect(() => { setD(null); if (p) fetchPrediction(p.matchId).then(setD).catch(() => setD(null)); }, [p?.matchId]);
   if (!p) return null;
   const b = p.best, [vl, vc] = VERDICT[p.verdict], w = report?.weights;
@@ -132,6 +133,9 @@ function MatchSheet({ p, report, onClose }: { p: Prediction | null; report: Pred
             <div><small>Ставка</small><b>{p.stakePct ? `${String(p.stakePct).replace(".", ",")}% банку` : "—"}</b><small>{p.stakePct && report ? `${report.risk.kelly === 0.25 ? "¼" : `${Math.round(report.risk.kelly * 100)}%`} Келлі · ${(p.stake ?? 0).toLocaleString("uk-UA")} ${report.risk.currency === "USD" ? "$" : "₴"}` : "не ставити"}</small></div>
           </div>
         </div>
+
+        {p.markets.length > 0 && Date.parse(p.start) > Date.now() - 3 * 3_600_000 && <button type="button" className="v3-pr-mybet" onClick={() => setAdding(true)}><Plus size={16} aria-hidden="true" />Я поставив на цей матч</button>}
+        {adding && <AddBetSheet p={p} currency={report?.risk.currency === "USD" ? "$" : "₴"} onClose={() => setAdding(false)} />}
 
         {sorted.length > 0 && <div className="v3-pr-card">
           <div className="v3-pr-mh"><b>Усі ставки на матч</b><small>шанс</small><small>кф</small><small>перевага</small></div>
@@ -314,6 +318,12 @@ function Report({ r }: { r: PredictionsReport }) {
         <div className="v3-pr-two is-tight"><div className="v3-pr-miss"><b>{r.misses.unlucky}</b><small>невезіння — ціна була кращою за фінальну</small></div><div className="v3-pr-miss is-warn"><b>{r.misses.wrong}</b><small>модель помилилась — кф пішов проти нас</small></div></div></div>
       <div className="v3-pr-card v3-pr-pad"><div className="v3-pr-rh"><b>Точність</b><small>менше — краще</small></div>
         <div className="v3-pr-two is-tight"><div className="v3-pr-acc"><small>Наша помилка</small><b>{r.brier ?? "—"}</b></div><div className="v3-pr-acc"><small>Букмекерів</small><b>{r.brierMarket ?? "—"}</b></div></div></div>
+      {r.channels && (r.channels.agreement || r.channels.brier) && <div className="v3-pr-card v3-pr-pad"><div className="v3-pr-rh"><b>Канали Telegram у предикторі</b><small>{r.channels.brier ? `${r.channels.brier.n} матчів` : ""}</small></div>
+        {r.channels.agreement && <div className="v3-pr-two is-tight"><div className="v3-pr-acc is-ok"><small>Збіг каналів заходив</small><b>{Math.round((r.channels.agreement.won / r.channels.agreement.n) * 100)}%</b><small>{r.channels.agreement.won} з {r.channels.agreement.n}</small></div>
+          <div className="v3-pr-acc"><small>Ринок на тих матчах давав</small><b>{r.channels.agreement.market != null ? `${Math.round(r.channels.agreement.market * 100)}%` : "—"}</b><small>середній шанс за кф</small></div></div>}
+        {r.channels.agreement?.market != null && (() => { const d = Math.round((r.channels!.agreement!.won / r.channels!.agreement!.n - r.channels!.agreement!.market!) * 100); return <span className="v3-pr-tgcmp"><b>Збіг {d >= 0 ? "кращий" : "гірший"} за ринок на {d >= 0 ? "+" : "−"}{Math.abs(d)} п.п.</b>{r.channels!.agreement!.n < 30 ? ` На ${r.channels!.agreement!.n} матчах — це ще мало; висновок надійний від 30.` : ""}</span>; })()}
+        <span className="v3-pr-w is-3"><span><small>Вага каналів</small><b>{Math.round(r.channels.weight * 100)}%</b></span><span><small>Brier каналів</small><b>{r.channels.brier?.tg ?? "—"}</b></span><span><small>Brier ринку</small><b>{r.channels.brier?.market ?? "—"}</b></span></span>
+        <span className="v3-pr-note">Вага підбирається сама на {LEARN_AFTER}+ розрахованих матчах — як і для інших джерел.</span></div>}
       <div className="v3-pr-card v3-pr-pad"><b>Кому модель довіряє</b>
         <span className="v3-pr-w">{([["market", "Букмекери"], ["elo", "Форма"], ["rank", "Рейтинг"], ["pm", "Polymarket"], ["tg", "Telegram"]] as const).map(([k, l]) => <span key={k}><small>{l}</small><b>{Math.round((r.weights[k] || 0) * 100)}</b></span>)}</span>
         <span className="v3-pr-note">{r.learned ? "Ваги підібрані за результатами зіграних матчів (оновлюються раз на 6 год)." : `Стартові ваги. Після ${LEARN_AFTER} зіграних матчів модель підбере їх сама: джерело, що влучало частіше, важитиме більше.`}</span></div>
@@ -321,6 +331,93 @@ function Report({ r }: { r: PredictionsReport }) {
         {r.last.map((x) => <div key={x.matchId} className="v3-pr-last"><span className={x.won ? "is-ok" : "is-bad"}>{x.won ? <Check size={13} strokeWidth={2.6} /> : <X size={13} strokeWidth={2.6} />}</span>
           <span><b>{x.team1} — {x.team2}</b><small>{new Date(x.start).toLocaleDateString("uk-UA", { day: "numeric", month: "short" })} · {x.verdict === "safe" ? "Надійний" : "Вигідний"} · {x.label} за {kf(x.coeff)}</small></span>
           <b className={x.won ? "is-ok" : "is-bad"}>{x.won ? `+${kf((x.coeff ?? 1) - 1)}` : "−1"}</b></div>)}</div>}
+    </div>
+  );
+}
+
+/** «Я поставив»: one of the match's bets, the odds (the current price by default) and the sum — kept apart from the predictor's advice. */
+function AddBetSheet({ p, currency, onClose }: { p: Prediction; currency: string; onClose: () => void }) {
+  const online = useOnline();
+  const ms = [...p.markets].sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9));
+  const [key, setKey] = useState(p.best?.key ?? ms[0]?.key ?? "");
+  const m = ms.find((x) => x.key === key);
+  const [odds, setOdds] = useState(m?.c ? String(m.c).replace(".", ",") : "");
+  const [stake, setStake] = useState(p.stake ? String(p.stake) : "");
+  const [busy, setBusy] = useState(false);
+  const pick = (k: string) => { setKey(k); const x = ms.find((y) => y.key === k); if (x?.c) setOdds(String(x.c).replace(".", ",")); };
+  const num = (v: string) => Number(v.replace(",", ".").replace(/[^\d.]/g, ""));
+  const save = async () => {
+    setBusy(true);
+    try { await addMyBet({ matchId: p.matchId, key, odds: num(odds), stake: num(stake) }); toast.success("Ставку записано", { description: `${m?.label} · кф ${odds}` }); onClose(); }
+    catch (e) { toast.error("Не вдалося", { description: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
+        <DialogTitle>Я поставив</DialogTitle>
+        <DialogDescription className="v3-pr-sheet-meta">{p.team1} — {p.team2} · {DAY_LABEL[dayOf(p.start)].toLowerCase()} {hm(p.start)}{p.type ? ` · ${p.type}` : ""}</DialogDescription>
+        <small className="v3-pr-lab">На що</small>
+        <div className="v3-pr-bopts">{ms.slice(0, 6).map((x) => (
+          <button key={x.key} type="button" className={`v3-pr-bopt${key === x.key ? " is-on" : ""}`} aria-pressed={key === x.key} onClick={() => pick(x.key)}>
+            <span><b>{x.label}</b><small>наш шанс {pc(x.p)}{p.best?.key === x.key && (p.verdict === "value" || p.verdict === "safe") ? ` · порада «${VERDICT[p.verdict][0]}»` : ""}</small></span><i aria-hidden="true" /></button>
+        ))}</div>
+        <div className="v3-pr-bin"><label><small>Кф</small><span><input inputMode="decimal" value={odds} onChange={(e) => setOdds(e.target.value)} aria-label="Кф" /></span></label>
+          <label><small>Сума</small><span><input inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value)} aria-label="Сума" /><em>{currency}</em></span></label></div>
+        <p className="v3-pr-foot">Кф перед стартом запишемо самі — з нього рахується CLV. Результат закриється за рахунком матчу.</p>
+        <button type="button" className="v3-pr-save" disabled={!online || busy || !key || !(num(odds) > 1) || !(num(stake) > 0)} onClick={() => void save()}>Зберегти ставку</button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const money = (v: number, cur: string) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(Math.round(v)).toLocaleString("uk-UA")} ${cur}`;
+/** «Мої»: the bank, ROI, CLV, the advised bets against the others, the list (a bet is added from a match's sheet). */
+function Mine({ onAll }: { onAll: () => void }) {
+  const online = useOnline();
+  const [m, setM] = useState<MyBets | null>(null);
+  const load = () => fetchMyBets().then(setM).catch(() => setM({ bets: [], start: 0, currency: "UAH", bank: 0, all: { n: 0, won: 0, lost: 0, open: 0, openStake: 0, profit: 0, staked: 0, roi: null, clv: null, clvN: 0 }, advised: { n: 0, won: 0, lost: 0, open: 0, openStake: 0, profit: 0, staked: 0, roi: null, clv: null, clvN: 0 }, own: { n: 0, won: 0, lost: 0, open: 0, openStake: 0, profit: 0, staked: 0, roi: null, clv: null, clvN: 0 } }));
+  useEffect(() => { void load(); }, []);
+  if (!m) return <div className="v3-pr-list" aria-hidden="true"><div className="v3-pr-card v3-pr-pad is-skel"><span className="v3-skel v3-skel-light" /><span className="v3-skel v3-skel-light" /></div></div>;
+  const cur = m.currency === "USD" ? "$" : "₴", a = m.all;
+  const pct = (v: number | null) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("uk-UA", { maximumFractionDigits: 1 })}%`);
+  const side = (x: MySum) => `${pct(x.roi)} · ${x.won}–${x.lost}`;
+  const del = async (id: number) => { try { await deleteMyBet(id); toast.success("Ставку видалено"); void load(); } catch (e) { toast.error("Не вдалося", { description: (e as Error).message }); } };
+  return (
+    <div className="v3-pr-report">
+      <div className="v3-pr-bank"><span>Мій банк</span><b>{m.bank.toLocaleString("uk-UA", { maximumFractionDigits: 0 })} {cur}</b>
+        <small>старт {m.start.toLocaleString("uk-UA")} {cur} · {money(a.profit, cur)} за {a.won + a.lost} {plural(a.won + a.lost, "ставку", "ставки", "ставок")}{a.open ? ` · у грі ${a.openStake.toLocaleString("uk-UA")} ${cur}` : ""}</small></div>
+      <div className="v3-pr-three">
+        <div className="v3-pr-card v3-pr-pad v3-pr-kpi"><span>ROI</span><strong className={a.roi != null && a.roi > 0 ? "is-ok" : a.roi != null && a.roi < 0 ? "is-bad" : ""}>{pct(a.roi)}</strong><small>на поставлене</small></div>
+        <div className="v3-pr-card v3-pr-pad v3-pr-kpi"><span>CLV</span><strong className={a.clv != null && a.clv > 0 ? "is-ok" : a.clv != null && a.clv < 0 ? "is-bad" : ""}>{pct(a.clv)}</strong><small>кф проти фіналу</small></div>
+        <div className="v3-pr-card v3-pr-pad v3-pr-kpi"><span>Ставки</span><strong>{a.won}–{a.lost}</strong><small>{a.open ? `${a.open} у грі` : "усі розраховані"}</small></div>
+      </div>
+      {a.n > 0 && <div className="v3-pr-card v3-pr-pad"><b>Я і предиктор</b>
+        <div className="v3-pr-two is-tight"><div className="v3-pr-acc"><small>За порадою предиктора</small><b className={(m.advised.roi ?? 0) >= 0 ? "is-ok" : "is-bad"}>{side(m.advised)}</b></div><div className="v3-pr-acc"><small>Без поради (свої)</small><b className={(m.own.roi ?? 0) >= 0 ? "is-ok" : "is-bad"}>{side(m.own)}</b></div></div>
+        <span className="v3-pr-note">Ставки, де предиктор радив «Вигідний» чи «Надійний», окремо від інших.</span></div>}
+      <div className="v3-pr-card"><div className="v3-pr-rh v3-pr-padh"><b>Мої ставки</b><button type="button" className="v3-pr-add" onClick={onAll}><Plus size={14} aria-hidden="true" />Додати</button></div>
+        {!m.bets.length ? <p className="v3-pr-foot">Ще немає. Відкрийте матч і натисніть «Я поставив на цей матч» — предиктор вестиме ваш банк, ROI і CLV окремо від своїх порад.</p>
+          : m.bets.map((x) => (
+            <div key={x.id} className="v3-pr-myr"><span><b>{x.team1} — {x.team2}</b><small>{x.label} · кф {kf(x.odds)} · {x.stake.toLocaleString("uk-UA")} {cur}{x.closeOdds && x.start && Date.parse(x.start) < Date.now() ? ` · CLV ${pct(Math.round((x.odds / x.closeOdds - 1) * 1000) / 10)}` : ""}</small></span>
+              <em className={x.result === "Win" ? "is-ok" : x.result === "Loss" ? "is-bad" : "is-wait"}>{x.result === "Win" ? "Виграш" : x.result === "Loss" ? "Програш" : "У грі"}</em>
+              {!x.result && <button type="button" aria-label="Видалити ставку" disabled={!online} onClick={() => void del(x.id)}><Trash2 size={14} aria-hidden="true" /></button>}</div>
+          ))}</div>
+    </div>
+  );
+}
+
+/** «Наживо»: the matches being played — the maps' score and our chance now (from the pre-match one and the maps left). */
+function LiveCard({ list, onOpen }: { list: Prediction[]; onOpen: (id: string) => void }) {
+  return (
+    <div className="v3-pr-card v3-pr-live"><div className="v3-pr-dh"><b>Наживо</b><small>{list.length} {plural(list.length, "матч", "матчі", "матчів")} · шанс за рахунком карт</small></div>
+      {list.map((p) => { const l = p.live!, up = l.p1 >= p.p1; return (
+        <button key={p.matchId} type="button" className="v3-pr-liver" onClick={() => onOpen(p.matchId)}>
+          <span className="v3-pr-liveh"><i aria-hidden="true" /><b>{p.team1}</b><strong>{l.score1} : {l.score2}</strong><b>{p.team2}</b><small>йде карта {l.map}</small></span>
+          <span className="v3-pr-livep">Шанс {p.team1} <s>{pc(p.p1)}</s> → <b className={up ? "is-up" : "is-down"}>{pc(l.p1)}</b></span>
+          <Split p1={l.p1} />
+          {p.best && (p.verdict === "value" || p.verdict === "safe") && <small>{l.score1 + l.score2 ? (l.score1 > l.score2 ? `${p.team1} виграли ${l.score1 > 1 ? "карти" : "першу карту"}` : l.score2 > l.score1 ? `${p.team2} попереду по картах` : "Рівно по картах") : ""}{p.best ? ` · порада була: ${p.best.label}${p.best.c ? ` за ${kf(p.best.c)}` : ""}` : ""}</small>}
+        </button>
+      ); })}
     </div>
   );
 }
@@ -354,7 +451,8 @@ export default function Predictor() {
   const count = (v: Prediction["verdict"]) => (r?.upcoming || []).filter((p) => (game === "all" || p.game === game) && p.verdict === v).length;
   const priced = (r?.upcoming || []).filter((p) => p.markets.some((m) => m.c != null)).length;
   const open = r?.upcoming.find((p) => p.matchId === openId) ?? null;
-  const tabs: [Tab, string, number | null][] = [["value", "Вигідні", r ? count("value") : null], ["safe", "Надійні", r ? count("safe") : null], ["all", "Усі", r ? r.upcoming.filter((p) => game === "all" || p.game === game).length : null], ["report", "Звіт", null]];
+  const tabs: [Tab, string, number | null][] = [["value", "Вигідні", r ? count("value") : null], ["safe", "Надійні", r ? count("safe") : null], ["all", "Усі", r ? r.upcoming.filter((p) => game === "all" || p.game === game).length : null], ["mine", "Мої", null], ["report", "Звіт", null]];
+  const liveList = (r?.upcoming || []).filter((p) => p.live && (game === "all" || p.game === game));
 
   return (
     <div className="v3-page v3-pay v3-pr">
@@ -385,7 +483,7 @@ export default function Predictor() {
           {tabs.map(([k, l, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`v3-pay-tab${tab === k ? " is-on" : ""}`} onClick={() => setTab(k)}><span>{l}{n != null ? ` · ${n}` : ""}</span></button>)}
         </div>
 
-        {tab !== "report" && <div className="v3-pr-bar2">
+        {tab !== "report" && tab !== "mine" && <div className="v3-pr-bar2">
           <div className="v3-pr-days" role="group" aria-label="День">{(["today", "tomorrow", "later"] as Day[]).map((d) => <button key={d} type="button" className={day === d ? "is-on" : ""} aria-pressed={day === d} onClick={() => setDay(d)}>{DAY_LABEL[d]}{r && <b>{dayN(d)}</b>}</button>)}</div>
           <button type="button" className={`v3-pr-fbtn${game !== "all" ? " is-on" : ""}`} aria-label="Фільтр: гра" aria-haspopup="dialog" onClick={() => setFiltOpen(true)}><Filter size={16} aria-hidden="true" /></button>
           <div className="v3-pr-view" role="group" aria-label="Вигляд"><button type="button" className={view === "list" ? "is-on" : ""} aria-pressed={view === "list"} aria-label="Списком" onClick={() => pickView("list")}><List size={15} aria-hidden="true" /></button><button type="button" className={view === "grid" ? "is-on" : ""} aria-pressed={view === "grid"} aria-label="Картками" onClick={() => pickView("grid")}><LayoutGrid size={15} aria-hidden="true" /></button></div>
@@ -393,7 +491,9 @@ export default function Predictor() {
 
         {!r ? <div className="v3-pr-list" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="v3-pr-card v3-pr-pad is-skel"><span className="v3-skel v3-skel-light" /><span className="v3-skel v3-skel-light" /></div>)}</div>
           : tab === "report" ? <Report r={r} />
+          : tab === "mine" ? <Mine onAll={() => setTab("all")} />
           : <>
+            {liveList.length > 0 && <LiveCard list={liveList} onOpen={setOpenId} />}
             {tab !== "all" && list.length > 0 && <p className="v3-pr-hint">{tab === "value" ? "Для кожного матчу модель перебирає всі ставки — перемогу, фори, тотали, карти — і показує найкращу. Вигідна — коли наш шанс вищий, ніж закладено в кф." : "Явний фаворит (70%+) за чесною ціною: без BO1, низького тіру й різкого руху кф. Це менший ризик, а не прибуток сам по собі."}</p>}
             {!list.length ? (
               <div className="v3-pr-card v3-pr-empty"><span aria-hidden="true"><Target size={22} /></span>
