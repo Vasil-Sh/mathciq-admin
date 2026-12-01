@@ -83,7 +83,7 @@ function CurrencyRow({ handle, value, onSaved }: { handle: string; value: string
   return (
     <label className="v3-tg-curset" title={value ? "Валюту задано вручну для всіх квитків каналу" : "Валюта — як на квитку"}><span>Валюта квитків</span>
       <select value={value || ""} disabled={busy} onChange={(e) => void save(e.target.value)} aria-label="Валюта квитків каналу">
-        <option value="">як на квитку</option><option value="RUB">₽ рублі</option><option value="UAH">₴ гривні</option><option value="USD">$ долари</option><option value="USDT">USDT</option><option value="EUR">€ євро</option><option value="KZT">₸ тенге</option>
+        <option value="">як на квитку</option><option value="RUB">₽</option><option value="UAH">₴</option><option value="USD">$</option><option value="USDT">USDT</option><option value="EUR">€</option><option value="KZT">₸</option>
       </select>
     </label>
   );
@@ -1073,7 +1073,8 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
             <span>{mName(m.month)}</span>
           </div>
         ); })}</div>
-        <div className="v3-tgs-mcap"><span>{line2(cur)}</span>{other && <span>{line2(other)}</span>}</div>
+        {/* under the bars, in their order (older month on the left) */}
+        <div className="v3-tgs-mcap">{other && other.month < cur.month && <span>{line2(other)}</span>}<span>{line2(cur)}</span>{other && other.month > cur.month && <span>{line2(other)}</span>}</div>
         {other && dv != null && <p className={`v3-tgs-diff ${dv > 0 ? "is-ok" : dv < 0 ? "is-bad" : ""}`}>{dv === 0 ? `${mName(cur.month, true)} — як ${mName(other.month, true).toLowerCase()}` : <>{dv > 0 ? "↑" : "↓"} {mName(cur.month, true)} {dv > 0 ? "краще" : "гірше"} за {mName(other.month, true).toLowerCase()} на {useMoney ? `${nFix(Math.abs(dv))} ${CU}` : `${Math.abs(dv)} п.п.`}{useMoney && dr != null ? ` · ROI ${sgn(dr)} п.п.` : ""}</>}</p>}
       </div>
     );
