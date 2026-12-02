@@ -934,3 +934,4 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-pqg button { flex-shrink: 0; background: #eef0f4; box-shadow: none; white-space: nowrap; }
 .v3-tg-pqg button.is-on { background: #11151c; }
 .v3-tg-sheet .v3-tg-pfbar, .v3-tg-sheet .v3-tg-pq { min-height: max-content; overflow: visible; }
+.v3-tg-sheet .v3-mxp-bar.v3-tg-pfbar { margin: 14px 0 16px; padding-top: 0; }
