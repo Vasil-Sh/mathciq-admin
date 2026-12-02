@@ -64,11 +64,13 @@ export const fetchArchive = () => api.get<ArchiveStatus>("/admin/predictions/arc
 export const runArchive = () => api.post<{ ok: boolean }>("/admin/predictions/archive", {});
 
 /** «Мої ставки»: the admin's own bets, apart from the predictor's advice. */
-export interface MyBet { id: number; matchId: string; game: string; team1: string; team2: string; start: string | null; key: string; label: string; odds: number; stake: number; currency: string; advised: boolean; closeOdds: number | null; result: "Win" | "Loss" | null }
+export interface MyLeg { matchId: string; game: string; team1: string; team2: string; start: string | null; key: string; label: string; odds: number; closeOdds: number | null; result: "Win" | "Loss" | null }
+export interface MyBet { id: number; matchId: string; game: string; team1: string; team2: string; start: string | null; key: string; label: string; odds: number; stake: number; currency: string; advised: boolean; closeOdds: number | null; result: "Win" | "Loss" | null; legs?: MyLeg[] | null }
 export interface MySum { n: number; won: number; lost: number; open: number; openStake: number; profit: number; staked: number; roi: number | null; clv: number | null; clvN: number }
 export interface MyBets { bets: MyBet[]; start: number; currency: string; bank: number; all: MySum; advised: MySum; own: MySum }
 export const fetchMyBets = () => api.get<MyBets>("/admin/my-bets");
-export const addMyBet = (b: { matchId: string; key: string; odds: number; stake: number }) => api.post<MyBet>("/admin/my-bets", b);
+export const addMyBet = (b: { matchId?: string; key?: string; odds?: number; stake: number; legs?: { matchId: string; key: string; odds: number }[] }) => api.post<MyBet>("/admin/my-bets", b);
+export const saveMyBank = (b: { bank: number; currency: "UAH" | "USD" }) => api.put<{ bank: number; currency: "UAH" | "USD" }>("/admin/my-bank", b);
 export const deleteMyBet = (id: number) => api.delete<{ ok: true }>(`/admin/my-bets/${id}`);
 
 /** «Тижневий звіт». */

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check, Filter, LayoutGrid, List, Plus, RefreshCw, ShieldCheck, Target, Trash2, TrendingUp, X } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Check, Filter, Layers, LayoutGrid, List, Pencil, Plus, RefreshCw, ShieldCheck, Target, Trash2, TrendingUp, X } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useOnline } from "@/hooks/useMediaOnline";
 import { plural } from "@/lib/dashboardInsights";
-import { addMyBet, deleteMyBet, fetchArchive, fetchMyBets, fetchPrediction, fetchPredictions, runArchive, saveRisk, type ArchiveStatus, type MyBets, type MySum, type Market, type Prediction, type PredictionDetail, type PredictionsReport, type Risk } from "@/lib/predictionsApi";
+import { addMyBet, deleteMyBet, saveMyBank, fetchArchive, fetchMyBets, fetchPrediction, fetchPredictions, runArchive, saveRisk, type ArchiveStatus, type MyBets, type MySum, type Market, type Prediction, type PredictionDetail, type PredictionsReport, type Risk } from "@/lib/predictionsApi";
 import "@/styles/v3-predictor.css";
 
 // «Предиктор» (design: the «Предиктор» page of the canvas) — for each match the best bet among all of them, how sure, how much;
@@ -335,8 +335,29 @@ function Report({ r }: { r: PredictionsReport }) {
   );
 }
 
-/** «Я поставив»: one of the match's bets, the odds (the current price by default) and the sum — kept apart from the predictor's advice. */
-function AddBetSheet({ p, currency, onClose }: { p: Prediction; currency: string; onClose: () => void }) {
+/** The express being put together (2–10 events of different matches): kept in the browser until saved. */
+type SlipLeg = { matchId: string; team1: string; team2: string; start: string; key: string; label: string; odds: number };
+const SLIP_KEY = "v3-pr-slip", SLIP_MAX = 10;
+let slipCache: SlipLeg[] | null = null;
+const slipSubs = new Set<() => void>();
+const readSlip = (): SlipLeg[] => { if (slipCache) return slipCache; try { slipCache = JSON.parse(localStorage.getItem(SLIP_KEY) || "[]") as SlipLeg[]; } catch { slipCache = []; } return slipCache; };
+const writeSlip = (v: SlipLeg[]) => { slipCache = v; try { localStorage.setItem(SLIP_KEY, JSON.stringify(v)); } catch { /* the browser keeps none */ } slipSubs.forEach((f) => f()); };
+const useSlip = () => useSyncExternalStore((f) => { slipSubs.add(f); return () => slipSubs.delete(f); }, readSlip);
+
+/** My bank's currency sign (each admin's own), read once. */
+let myCur: string | null = null;
+function useMyCurrency(fallback: string) {
+  const [c, setC] = useState(myCur ?? fallback);
+  useEffect(() => { if (!myCur) fetchMyBets().then((m) => { myCur = m.currency === "USD" ? "$" : "₴"; setC(myCur); }).catch(() => {}); }, []);
+  return c;
+}
+
+/** «Я поставив»: an ordinar — one of the match's bets, the odds (the current price by default) and the sum; or an event added to the express.
+ *  Kept apart from the predictor's advice. */
+function AddBetSheet({ p, currency: cur0, onClose }: { p: Prediction; currency: string; onClose: () => void }) {
+  const currency = useMyCurrency(cur0);
+  const slip = useSlip();
+  const [mode, setMode] = useState<"one" | "express">(slip.length ? "express" : "one");
   const online = useOnline();
   const ms = [...p.markets].sort((a, b) => (b.edge ?? -9) - (a.edge ?? -9));
   const [key, setKey] = useState(p.best?.key ?? ms[0]?.key ?? "");
@@ -346,6 +367,13 @@ function AddBetSheet({ p, currency, onClose }: { p: Prediction; currency: string
   const [busy, setBusy] = useState(false);
   const pick = (k: string) => { setKey(k); const x = ms.find((y) => y.key === k); if (x?.c) setOdds(String(x.c).replace(".", ",")); };
   const num = (v: string) => Number(v.replace(",", ".").replace(/[^\d.]/g, ""));
+  const inSlip = slip.some((l) => l.matchId === p.matchId);
+  const addLeg = () => {
+    if (!m) return;
+    writeSlip([...slip.filter((l) => l.matchId !== p.matchId), { matchId: p.matchId, team1: p.team1, team2: p.team2, start: p.start, key, label: m.label, odds: num(odds) }]);
+    toast.success(inSlip ? "Подію замінено в експресі" : "Додано в експрес", { description: `${m.label} · кф ${odds}` });
+    onClose();
+  };
   const save = async () => {
     setBusy(true);
     try { await addMyBet({ matchId: p.matchId, key, odds: num(odds), stake: num(stake) }); toast.success("Ставку записано", { description: `${m?.label} · кф ${odds}` }); onClose(); }
@@ -357,15 +385,84 @@ function AddBetSheet({ p, currency, onClose }: { p: Prediction; currency: string
       <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
         <DialogTitle>Я поставив</DialogTitle>
         <DialogDescription className="v3-pr-sheet-meta">{p.team1} — {p.team2} · {DAY_LABEL[dayOf(p.start)].toLowerCase()} {hm(p.start)}{p.type ? ` · ${p.type}` : ""}</DialogDescription>
+        <div className="v3-pr-seg2" role="radiogroup" aria-label="Тип ставки">{([["one", "Ординар"], ["express", `Експрес${slip.length ? ` · ${slip.length}` : ""}`]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={mode === k} className={mode === k ? "is-on" : ""} onClick={() => setMode(k)}>{l}</button>)}</div>
         <small className="v3-pr-lab">На що</small>
         <div className="v3-pr-bopts">{ms.slice(0, 6).map((x) => (
           <button key={x.key} type="button" className={`v3-pr-bopt${key === x.key ? " is-on" : ""}`} aria-pressed={key === x.key} onClick={() => pick(x.key)}>
             <span><b>{x.label}</b><small>наш шанс {pc(x.p)}{p.best?.key === x.key && (p.verdict === "value" || p.verdict === "safe") ? ` · порада «${VERDICT[p.verdict][0]}»` : ""}</small></span><i aria-hidden="true" /></button>
         ))}</div>
         <div className="v3-pr-bin"><label><small>Кф</small><span><input inputMode="decimal" value={odds} onChange={(e) => setOdds(e.target.value)} aria-label="Кф" /></span></label>
+          {mode === "one" && <label><small>Сума</small><span><input inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value)} aria-label="Сума" /><em>{currency}</em></span></label>}</div>
+        {mode === "one" ? <>
+          <p className="v3-pr-foot">Кф перед стартом запишемо самі — з нього рахується CLV. Результат закриється за рахунком матчу.</p>
+          <button type="button" className="v3-pr-save" disabled={!online || busy || !key || !(num(odds) > 1) || !(num(stake) > 0)} onClick={() => void save()}>Зберегти ставку</button>
+        </> : <>
+          <p className="v3-pr-foot">{inSlip ? "Цей матч уже в експресі — подія заміниться." : `В експресі ${slip.length} з ${SLIP_MAX} подій.`} Суму вкажете, коли зберігатимете весь експрес.</p>
+          <button type="button" className="v3-pr-save" disabled={!key || !(num(odds) > 1) || (!inSlip && slip.length >= SLIP_MAX)} onClick={addLeg}>{inSlip ? "Замінити в експресі" : "Додати в експрес"}</button>
+        </>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The express: its events (each can be removed), the total odds (they multiply), the sum — saved as one bet. */
+function ExpressSheet({ currency: cur0, onClose }: { currency: string; onClose: () => void }) {
+  const currency = useMyCurrency(cur0);
+  const online = useOnline();
+  const slip = useSlip();
+  const [stake, setStake] = useState("");
+  const [busy, setBusy] = useState(false);
+  const total = slip.reduce((x, l) => x * l.odds, 1), sum = Number(stake.replace(",", ".").replace(/[^\d.]/g, ""));
+  const save = async () => {
+    setBusy(true);
+    try { await addMyBet({ stake: sum, legs: slip.map((l) => ({ matchId: l.matchId, key: l.key, odds: l.odds })) }); writeSlip([]); toast.success("Експрес записано", { description: `${slip.length} подій · кф ${kf(total)}` }); onClose(); }
+    catch (e) { toast.error("Не вдалося", { description: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
+        <DialogTitle>Експрес</DialogTitle>
+        <DialogDescription className="v3-pr-sheet-meta">{slip.length} з {SLIP_MAX} подій · зайде, лише якщо зайдуть усі</DialogDescription>
+        <div className="v3-pr-card">{slip.map((l) => (
+          <div key={l.matchId} className="v3-pr-myr"><span><b>{l.team1} — {l.team2}</b><small>{l.label} · {DAY_LABEL[dayOf(l.start)].toLowerCase()} {hm(l.start)}</small></span><b className="v3-wk-v">{kf(l.odds)}</b>
+            <button type="button" aria-label="Прибрати з експресу" onClick={() => writeSlip(slip.filter((x) => x.matchId !== l.matchId))}><X size={14} aria-hidden="true" /></button></div>
+        ))}{!slip.length && <p className="v3-pr-foot">Порожньо. Відкрийте матч → «Я поставив» → «Експрес».</p>}</div>
+        <div className="v3-pr-bin"><label><small>Загальний кф</small><span><b className="v3-pr-total">{slip.length ? kf(total) : "—"}</b></span></label>
           <label><small>Сума</small><span><input inputMode="decimal" value={stake} onChange={(e) => setStake(e.target.value)} aria-label="Сума" /><em>{currency}</em></span></label></div>
-        <p className="v3-pr-foot">Кф перед стартом запишемо самі — з нього рахується CLV. Результат закриється за рахунком матчу.</p>
-        <button type="button" className="v3-pr-save" disabled={!online || busy || !key || !(num(odds) > 1) || !(num(stake) > 0)} onClick={() => void save()}>Зберегти ставку</button>
+        {sum > 0 && slip.length >= 2 && <p className="v3-pr-foot">Можливий виграш — {Math.round(sum * total).toLocaleString("uk-UA")} {currency}.</p>}
+        <button type="button" className="v3-pr-save" disabled={!online || busy || slip.length < 2 || !(sum > 0)} onClick={() => void save()}>{slip.length < 2 ? "Додайте ще подію" : "Зберегти експрес"}</button>
+        {slip.length > 0 && <button type="button" className="v3-pr-clear" onClick={() => { writeSlip([]); onClose(); }}>Очистити експрес</button>}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** My bank: the starting sum and its currency (each admin keeps theirs). */
+function BankSheet({ m, onClose, onSaved }: { m: MyBets; onClose: () => void; onSaved: () => void }) {
+  const online = useOnline();
+  const [bank, setBank] = useState(String(m.start));
+  const [cur, setCur] = useState<"UAH" | "USD">(m.currency === "USD" ? "USD" : "UAH");
+  const [busy, setBusy] = useState(false);
+  const n = Number(bank.replace(",", ".").replace(/[^\d.]/g, ""));
+  const save = async () => {
+    setBusy(true);
+    try { await saveMyBank({ bank: n, currency: cur }); myCur = cur === "USD" ? "$" : "₴"; toast.success("Банк збережено"); onSaved(); onClose(); }
+    catch (e) { toast.error("Не вдалося", { description: (e as Error).message }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="v3-sheet v3-pay-sheet v3-pr-sheet">
+        <DialogTitle>Мій банк</DialogTitle>
+        <DialogDescription className="v3-pr-sheet-meta">Стартова сума: до неї додається те, що принесли ставки. Свій у кожного адміна.</DialogDescription>
+        <div className="v3-pr-card">
+          <label className="v3-pr-fld"><span><b>Валюта</b><small>як показувати суми</small></span>
+            <span className="v3-pr-seg" role="group" aria-label="Валюта">{(["UAH", "USD"] as const).map((c) => <button key={c} type="button" className={cur === c ? "is-on" : ""} aria-pressed={cur === c} onClick={() => setCur(c)}>{c === "UAH" ? "₴" : "$"}</button>)}</span></label>
+          <label className="v3-pr-fld"><span><b>Стартовий банк</b><small>скільки було на початку</small></span>
+            <span className="v3-pr-in"><input inputMode="decimal" value={bank} onChange={(e) => setBank(e.target.value)} aria-label="Стартовий банк" /><em>{cur === "USD" ? "$" : "₴"}</em></span></label>
+        </div>
+        <button type="button" className="v3-pr-save" disabled={!online || busy || !(n >= 0) || !bank.trim()} onClick={() => void save()}>Зберегти</button>
       </DialogContent>
     </Dialog>
   );
@@ -376,6 +473,7 @@ const money = (v: number, cur: string) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${
 function Mine({ onAll }: { onAll: () => void }) {
   const online = useOnline();
   const [m, setM] = useState<MyBets | null>(null);
+  const [editBank, setEditBank] = useState(false);
   const load = () => fetchMyBets().then(setM).catch(() => setM({ bets: [], start: 0, currency: "UAH", bank: 0, all: { n: 0, won: 0, lost: 0, open: 0, openStake: 0, profit: 0, staked: 0, roi: null, clv: null, clvN: 0 }, advised: { n: 0, won: 0, lost: 0, open: 0, openStake: 0, profit: 0, staked: 0, roi: null, clv: null, clvN: 0 }, own: { n: 0, won: 0, lost: 0, open: 0, openStake: 0, profit: 0, staked: 0, roi: null, clv: null, clvN: 0 } }));
   useEffect(() => { void load(); }, []);
   if (!m) return <div className="v3-pr-list" aria-hidden="true"><div className="v3-pr-card v3-pr-pad is-skel"><span className="v3-skel v3-skel-light" /><span className="v3-skel v3-skel-light" /></div></div>;
@@ -385,7 +483,8 @@ function Mine({ onAll }: { onAll: () => void }) {
   const del = async (id: number) => { try { await deleteMyBet(id); toast.success("Ставку видалено"); void load(); } catch (e) { toast.error("Не вдалося", { description: (e as Error).message }); } };
   return (
     <div className="v3-pr-report">
-      <div className="v3-pr-bank"><span>Мій банк</span><b>{m.bank.toLocaleString("uk-UA", { maximumFractionDigits: 0 })} {cur}</b>
+      {editBank && <BankSheet m={m} onClose={() => setEditBank(false)} onSaved={() => void load()} />}
+      <div className="v3-pr-bank"><span>Мій банк<button type="button" className="v3-pr-bankedit" aria-label="Змінити банк і валюту" onClick={() => setEditBank(true)}><Pencil size={14} aria-hidden="true" />Змінити</button></span><b>{m.bank.toLocaleString("uk-UA", { maximumFractionDigits: 0 })} {cur}</b>
         <small>старт {m.start.toLocaleString("uk-UA")} {cur} · {money(a.profit, cur)} за {a.won + a.lost} {plural(a.won + a.lost, "ставку", "ставки", "ставок")}{a.open ? ` · у грі ${a.openStake.toLocaleString("uk-UA")} ${cur}` : ""}</small></div>
       <div className="v3-pr-three">
         <div className="v3-pr-card v3-pr-pad v3-pr-kpi"><span>ROI</span><strong className={a.roi != null && a.roi > 0 ? "is-ok" : a.roi != null && a.roi < 0 ? "is-bad" : ""}>{pct(a.roi)}</strong><small>на поставлене</small></div>
@@ -398,7 +497,7 @@ function Mine({ onAll }: { onAll: () => void }) {
       <div className="v3-pr-card"><div className="v3-pr-rh v3-pr-padh"><b>Мої ставки</b><button type="button" className="v3-pr-add" onClick={onAll}><Plus size={14} aria-hidden="true" />Додати</button></div>
         {!m.bets.length ? <p className="v3-pr-foot">Ще немає. Відкрийте матч і натисніть «Я поставив на цей матч» — предиктор вестиме ваш банк, ROI і CLV окремо від своїх порад.</p>
           : m.bets.map((x) => (
-            <div key={x.id} className="v3-pr-myr"><span><b>{x.team1} — {x.team2}</b><small>{x.label} · кф {kf(x.odds)} · {x.stake.toLocaleString("uk-UA")} {cur}{x.closeOdds && x.start && Date.parse(x.start) < Date.now() ? ` · CLV ${pct(Math.round((x.odds / x.closeOdds - 1) * 1000) / 10)}` : ""}</small></span>
+            <div key={x.id} className="v3-pr-myr"><span><b>{x.legs ? x.team1 : `${x.team1} — ${x.team2}`}</b>{x.legs && <small className="v3-pr-legs">{x.legs.map((l) => <i key={l.matchId} className={l.result === "Win" ? "is-ok" : l.result === "Loss" ? "is-bad" : ""}>{l.team1} — {l.team2}: {l.label} {kf(l.odds)}</i>)}</small>}<small>{x.legs ? "загальний" : x.label} · кф {kf(x.odds)} · {x.stake.toLocaleString("uk-UA")} {cur}{x.closeOdds && x.start && Date.parse(x.start) < Date.now() ? ` · CLV ${pct(Math.round((x.odds / x.closeOdds - 1) * 1000) / 10)}` : ""}</small></span>
               <em className={x.result === "Win" ? "is-ok" : x.result === "Loss" ? "is-bad" : "is-wait"}>{x.result === "Win" ? "Виграш" : x.result === "Loss" ? "Програш" : "У грі"}</em>
               {!x.result && <button type="button" aria-label="Видалити ставку" disabled={!online} onClick={() => void del(x.id)}><Trash2 size={14} aria-hidden="true" /></button>}</div>
           ))}</div>
@@ -453,6 +552,8 @@ export default function Predictor() {
   const open = r?.upcoming.find((p) => p.matchId === openId) ?? null;
   const tabs: [Tab, string, number | null][] = [["value", "Вигідні", r ? count("value") : null], ["safe", "Надійні", r ? count("safe") : null], ["all", "Усі", r ? r.upcoming.filter((p) => game === "all" || p.game === game).length : null], ["mine", "Мої", null], ["report", "Звіт", null]];
   const liveList = (r?.upcoming || []).filter((p) => p.live && (game === "all" || p.game === game));
+  const slip = useSlip();
+  const [slipOpen, setSlipOpen] = useState(false);
 
   return (
     <div className="v3-page v3-pay v3-pr">
@@ -507,6 +608,8 @@ export default function Predictor() {
       </>}
 
       {open && <MatchSheet p={open} report={r} onClose={() => setOpenId(null)} />}
+      {slip.length > 0 && <button type="button" className="v3-pr-slipbar" onClick={() => setSlipOpen(true)}><Layers size={17} aria-hidden="true" /><span><b>Експрес · {slip.length} {plural(slip.length, "подія", "події", "подій")}</b><small>кф {kf(slip.reduce((x, l) => x * l.odds, 1))}{slip.length < 2 ? " · додайте ще подію" : ""}</small></span><em>Відкрити</em></button>}
+      {slipOpen && <ExpressSheet currency={r?.risk.currency === "USD" ? "$" : "₴"} onClose={() => setSlipOpen(false)} />}
       {srcOpen && r && <SourcesSheet r={r} onClose={() => setSrcOpen(false)} />}
       {/* «Ризик і банк» прибрано, поки модель вчиться (до 100 зіграних матчів): RiskSheet лишається для повернення */}
       {RISK_SHEET && riskOpen && r && <RiskSheet risk={r.risk} onClose={() => setRiskOpen(false)} onSaved={() => void load()} />}

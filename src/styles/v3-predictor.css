@@ -356,3 +356,21 @@
 .v3-wk-v.is-ok { color: var(--pr-g); }
 .v3-wk-v.is-bad { color: var(--pr-r); }
 .v3-wk-v.is-warn { color: var(--pr-a); }
+/* ординар / експрес, the express bar and sheet, the bank's edit */
+.v3-pr-seg2 { display: flex; gap: 2px; padding: 3px; border-radius: 12px; background: #e3e6ec; }
+.v3-pr-seg2 button { flex: 1; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #11151c; font: 600 14px Inter, sans-serif; cursor: pointer; }
+.v3-pr-seg2 button.is-on { background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .1); }
+.v3-pr-slipbar { position: fixed; left: 12px; right: 12px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 40; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 0; border-radius: 16px; background: #11151c; color: #fff; text-align: left; font: inherit; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); cursor: pointer; }
+.v3-pr-slipbar > span { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.v3-pr-slipbar b { font-size: 14px; font-weight: 600; }
+.v3-pr-slipbar small { font-size: 12px; opacity: .75; }
+.v3-pr-slipbar em { flex-shrink: 0; padding: 7px 12px; border-radius: 10px; background: #1fbf62; font-style: normal; font-size: 13px; font-weight: 600; }
+@media (min-width: 768px) { .v3-pr-slipbar { left: auto; right: 24px; bottom: 24px; width: 340px; } }
+.v3-pr-total { font-size: 17px; font-weight: 700; }
+.v3-pr-clear { height: 40px; border: 0; background: transparent; color: var(--pr-r); font: 600 14px Inter, sans-serif; cursor: pointer; }
+.v3-pr-bank > span { display: flex; align-items: center; justify-content: space-between; }
+.v3-pr-bankedit { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, .18); color: #fff; font: 600 12.5px Inter, sans-serif; cursor: pointer; }
+.v3-pr-legs { display: flex; flex-direction: column; gap: 1px; }
+.v3-pr-legs i { font-style: normal; }
+.v3-pr-legs i.is-ok { color: var(--pr-g); }
+.v3-pr-legs i.is-bad { color: var(--pr-r); }
