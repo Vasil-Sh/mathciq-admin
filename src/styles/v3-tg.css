@@ -1015,3 +1015,8 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-pqg button { height: 42px; padding: 0 8px; border-radius: 12px; background: #eef0f4; box-shadow: none; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .v3-tg-pqg button.is-on { background: #11151c; color: #fff; }
 .v3-tg-pqgo { margin-top: 8px; }
+/* the predictor mark at the end of the channel's line under its name */
+.v3-tg-chd { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.v3-tg-chd > .v3-tg-books { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v3-tg-chd { margin-top: 2px; }
+.v3-tg-chd > .v3-tg-predp { flex-shrink: 0; margin: 0; padding: 2px 8px; font-size: 11.5px; line-height: 1.5; }

@@ -795,7 +795,6 @@ export default function Telegram() {
     };
     return (<>
       {warnEl}
-      {ch.predictor && <button type="button" className={`v3-tg-predp${ch.predictor.on ? " is-ok" : ch.predictor.weak ? " is-bad" : ""}`} onClick={() => setPredWhy((x) => !x)} aria-expanded={predWhy}>{ch.predictor.on ? "✓ Впливає на предиктор" : "⏸ Не впливає на предиктор"}</button>}
       {predWhy && ch.predictor && <p className="v3-tg-predw">{ch.predictor.on ? "Його ставки йдуть у шанс з вагою за ROI." : ch.predictor.why}</p>}
       {ch.status !== "block" && <div className="v3-tg-ov">
         <div className="v3-tg-ovk">
@@ -1128,7 +1127,7 @@ export default function Telegram() {
       <Dialog open={!!ch} onOpenChange={(o) => { if (!o) { if (sel) markChSeen(sel); setSel(null); } }}>
         <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet">
           {ch && <>
-            <div className="v3-tg-sh"><span className="v3-tg-av is-l"><TgAvatar handle={ch.handle} name={ch.title || ch.handle} color={colorOf(ch.handle)} /></span><span className="v3-tg-chn"><DialogTitle>{ch.title || `@${ch.handle}`}</DialogTitle><DialogDescription>{at(ch.handle)} · {GAME[ch.game]}{ch.subscribers ? ` · ${ch.subscribers.toLocaleString("uk-UA")} підписників` : ""}{ch.isTest ? " · тестовий" : ""}</DialogDescription>{!!ch.bookmakers?.length && <span className="v3-tg-books">Ставить у: {ch.bookmakers.join(" · ")}</span>}</span></div>
+            <div className="v3-tg-sh"><span className="v3-tg-av is-l"><TgAvatar handle={ch.handle} name={ch.title || ch.handle} color={colorOf(ch.handle)} /></span><span className="v3-tg-chn"><DialogTitle>{ch.title || `@${ch.handle}`}</DialogTitle><DialogDescription>{at(ch.handle)} · {GAME[ch.game]}{ch.subscribers ? ` · ${ch.subscribers.toLocaleString("uk-UA")} підписників` : ""}{ch.isTest ? " · тестовий" : ""}</DialogDescription><span className="v3-tg-chd">{!!ch.bookmakers?.length && <span className="v3-tg-books">Ставить у: {ch.bookmakers.join(" · ")}</span>}{ch.predictor && <button type="button" className={`v3-tg-predp${ch.predictor.on ? " is-ok" : ch.predictor.weak ? " is-bad" : ""}`} title={ch.predictor.on ? "Впливає на предиктор" : "Не впливає на предиктор"} onClick={() => setPredWhy((x) => !x)} aria-expanded={predWhy}>{ch.predictor.on ? "✓ Предиктор" : "⏸ Предиктор"}</button>}</span></span></div>
             {chBody(ch, false)}
             <div className="v3-tg-shh"><p>Останні пости <small>· перевірено {hhmm(ch.checkedAt)}{ch.users.length ? ` · додали ${ch.users.join(", ")}` : ""}</small></p>
               <span className="v3-tg-vt" role="group" aria-label="Вигляд">
