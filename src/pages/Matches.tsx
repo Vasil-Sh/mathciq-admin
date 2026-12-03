@@ -745,7 +745,12 @@ export default function Matches() {
         </div>
         <dl className="v3-mxp-kv">
           <div><dt>Турнір</dt><dd>{[m.tournament || "не вказано", m.stage, m.tier ? `тир ${m.tier}` : "", m.bo].filter(Boolean).join(" · ")}</dd></div>
-          {m.maps && <div><dt>Карти</dt><dd className="v3-mxp-maps">{m.maps.map((x, k) => <span key={k}>{x.map} <b>{x.score1 ?? "–"}:{x.score2 ?? "–"}</b></span>)}</dd></div>}
+          {m.maps && <div className="v3-mxp-mapsrow"><dt>Карти</dt><dd className="v3-mxp-maps">{m.maps.map((x, k) => {
+            // a map is won once a side reached 13 with a 2-round lead, or a later map has started
+            const a = x.score1 ?? 0, b = x.score2 ?? 0, done = x.score1 != null && x.score2 != null && (k < m.maps!.length - 1 || m.status === "done" || (Math.max(a, b) >= 13 && Math.abs(a - b) >= 2));
+            const w = done && a !== b ? (a > b ? m.t1 : m.t2) : null;
+            return <span key={k} className={done ? "" : "is-live"}><i>{k + 1}</i><em>{x.map}</em><b>{x.score1 ?? "–"} : {x.score2 ?? "–"}</b><small>{w ? `✓ ${w}` : "йде"}</small></span>;
+          })}</dd></div>}
           <div><dt>Початок</dt><dd>{m.day === today ? m.time : `${dayShort(m.day)} · ${m.time}`} · Київ</dd></div>
           {m.c1 != null && m.c2 != null && <div><dt>Коефіцієнти</dt><dd className="v3-mxp-odds">{([[m.c1, m.o1, m.t1], [m.c2, m.o2, m.t2]] as const).map(([c, o, t], k) => { const mv = oddsMove(c, o); return <span key={k} aria-label={`${t}: ${mv.now}${mv.from ? `, на відкритті ${mv.from}` : ""}`}><b>{mv.now}</b>{mv.dir && <i className={`is-${mv.dir}`}>{mv.dir === "down" ? "↓" : "↑"} з {mv.from}</i>}</span>; })}</dd></div>}
           {m.x1 != null && m.x2 != null && <div><dt>Закриття</dt><dd>{oddsMove(m.x1, null).now} · {oddsMove(m.x2, null).now}<small className="v3-mxp-ksub">остання ціна перед стартом</small></dd></div>}
