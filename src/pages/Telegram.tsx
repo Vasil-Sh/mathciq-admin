@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock, Download, SlidersHorizontal, UserRound, GitBranch } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock, Download, SlidersHorizontal, UserRound, GitBranch, Wallet, ShieldCheck, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import RollingNumber from "@/components/RollingNumber";
@@ -526,7 +526,7 @@ export default function Telegram() {
   const [seen, setSeen] = useState(() => { try { return JSON.parse(localStorage.getItem("v3-tg-seen") || "{}") as { unknown?: number; mismatches?: number }; } catch { return {}; } });
   const markSeen = () => { const a = data?.alerts; if (!a) return; setSeen(a); try { localStorage.setItem("v3-tg-seen", JSON.stringify(a)); } catch { /* private mode */ } };
   const [view, setView] = useState<"list" | "grid">(readView);
-  const [more, setMore] = useState(false); const [prof, setProf] = useState(false);
+  const [more, setMore] = useState(false); const [prof, setProf] = useState(false); const [accOpen, setAccOpen] = useState<string | null>("money"); const [predWhy, setPredWhy] = useState(false);
   // posts in the sheet: a filter and «Показати ще» (pages of 30)
   const [rankOpen, setRankOpen] = useState(false);
   const [checkOpen, setCheckOpen] = useState(false);
@@ -671,10 +671,15 @@ export default function Telegram() {
               </div>
   ); })() : null;
   const readerEl = readerView();
-  const chBody = (ch: TgChannel, web: boolean) => (<>
+  const chBody = (ch: TgChannel, web: boolean) => {
+    const warnEl = (<>
             {ch.status === "block" ? <p className="v3-tg-warn">Заблоковано в «Підтримці». Пости не збираємо, статистику не показуємо.</p>
               : ch.status === "err" ? <p className="v3-tg-warn is-bad">{ch.error}. Перевірте, чи канал публічний і чи не змінив нікнейм.</p> : null}
+    </>);
+    const emptyEl = (<>
             {ch.status !== "block" && !ch.money?.length && <div className="v3-tg-bank is-empty"><div className="v3-tg-bankh"><span>Гроші каналу за квитками</span><b>—</b></div><small className="v3-tg-bankn">Квитків із сумою ставки ще не було — гроші порахуємо, коли канал покаже квиток зі ставкою.</small><CurrencyRow handle={ch.handle} value={ch.currency ?? null} onSaved={() => void load()} /></div>}
+    </>);
+    const cardsEl = (<>
             {!!ch.money?.length && ch.money.map((m, mi) => { const c = CUR[m.currency] || m.currency, f = (n?: number) => `${(n || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${c}`;
               // every bet of the channel is counted here — the ones without a sum («без суми») only by number (on the first currency's card)
               const sum = (k: "bets" | "wins" | "losses" | "openBets") => (ch.money || []).reduce((a, x) => a + (x[k] ?? 0), 0);
@@ -693,7 +698,11 @@ export default function Telegram() {
                 {mi === 0 && <CurrencyRow handle={ch.handle} value={ch.currency ?? null} onSaved={() => void load()} />}
               </div>
             ); })}
+    </>);
+    const slipsEl = (<>
             {web ? (ch.status !== "block" && <div className="v3-tgw-two"><SlipList key={ch.handle} handle={ch.handle} title={ch.title || at(ch.handle)} wide /><button type="button" className="v3-tg-slipt" onClick={() => setMore(true)}><BarChart3 size={16} aria-hidden="true" />Статистика</button></div>) : ch.status !== "block" && <SlipList key={ch.handle} handle={ch.handle} title={ch.title || at(ch.handle)} />}
+    </>);
+    const kvEl = (<>
             <div className="v3-tg-kv is-3">
               <div><span>Сьогодні</span><b>{ch.days[ch.days.length - 1] ?? 0}<small> {plural(ch.days[ch.days.length - 1] ?? 0, "пост", "пости", "постів")}</small></b></div>
               <div><span>Усього постів</span><b>{ch.all?.posts ?? 0}</b></div>
@@ -702,7 +711,11 @@ export default function Telegram() {
               <div><span>Вінрейт</span><b>{ch.all?.winrate != null ? `${ch.all.winrate}%` : "—"}{ch.all && ch.all.won + ch.all.lost ? <small> · {ch.all.won}–{ch.all.lost}</small> : null}</b></div>
               <div><span>Окупність</span><b className={tone(ch.all?.roi)}>{pct(ch.all?.roi)}</b></div>
             </div>
+    </>);
+    const mwEl = (<>
             {ch.moneyWarn && (ch.moneyWarn.profitUsd != null ? <MoneyWarn winrate={ch.moneyWarn.winrate} profit={ch.moneyWarn.profitUsd} currency="USD" /> : ch.moneyWarn.currency && ch.moneyWarn.profit != null && <MoneyWarn winrate={ch.moneyWarn.winrate} profit={ch.moneyWarn.profit} currency={ch.moneyWarn.currency} />)}
+    </>);
+    const honEl = (<>
             {ch.all && (ch.all.ours?.won || ch.all.ours?.lost || ch.all.mismatches || ch.all.live || ch.all.deleted || ch.all.oddsHigh) ? <div className="v3-tg-honest">
               <span>Наша перевірка</span>
               <div className="v3-tg-kv">
@@ -713,14 +726,22 @@ export default function Telegram() {
               </div>
               <small>{ch.all.ours?.onlyOurs ? `${ch.all.ours.onlyOurs} ${plural(ch.all.ours.onlyOurs, "прогноз канал не закрив", "прогнози канал не закрив", "прогнозів канал не закрив")} — перевірили ми. ` : ""}{ch.all.deleted ? `Видалено каналом: ${ch.all.deleted}${ch.all.deletedLost ? `, з них програшних ${ch.all.deletedLost}` : ""}. ` : ""}{ch.all.oddsHigh ? `Кф помітно вищий за наш: ${ch.all.oddsHigh}. ` : ""}{ch.all.edited ? `Змінено після публікації: ${ch.all.edited}.` : ""}</small>
             </div> : null}
+    </>);
+    const skEl = (<>
             {ch.skill && (ch.skill.clv || ch.skill.best || ch.skill.copies) && <div className="v3-tg-skill">
               <span className="v3-tg-skillh">Уміння каналу</span>
               {ch.skill.clv && <p><b className={tone(ch.skill.clv.avg)}>{ch.skill.clv.avg > 0 ? "+" : ""}{ch.skill.clv.avg}%</b> CLV · кф каналу проти кф перед стартом, {ch.skill.clv.n} {plural(ch.skill.clv.n, "ставка", "ставки", "ставок")}<small>{ch.skill.clv.avg > 1 ? "Бере ціну раніше за ринок — ознака вміння, а не везіння" : ch.skill.clv.avg < -1 ? "Бере гірші кф, ніж ринок перед матчем" : "На рівні ринку"}</small></p>}
               {ch.skill.best && <p>Найсильніший у ставках {ch.skill.best.kind}: <b className={tone(ch.skill.best.roi)}>{pct(ch.skill.best.roi)}</b>{ch.skill.worst && ch.skill.worst.roi < 0 ? <> · {ch.skill.worst.kind} у мінусі <b className="is-bad">{pct(ch.skill.worst.roi)}</b></> : null}</p>}
               {ch.skill.copies && <p className="is-warn">Копіює <b>@{ch.skill.copies.from}</b> — {ch.skill.copies.n} {plural(ch.skill.copies.n, "прогноз", "прогнози", "прогнозів")} той канал виклав раніше</p>}
             </div>}
+    </>);
+    const prEl = (<>
             {ch.predictor && !ch.predictor.on && <p className={`v3-tg-nopred${ch.predictor.weak ? " is-bad" : ""}`}><span aria-hidden="true">⏸</span><span><b>Не впливає на предиктор.</b> {ch.predictor.why}</span></p>}
+    </>);
+    const twoEl = (<>
             {!web && <div className="v3-tg-two"><button type="button" className="v3-tg-slipt" onClick={() => setMore(true)}><BarChart3 size={16} aria-hidden="true" />Статистика</button><button type="button" className="v3-tg-slipt is-soft" onClick={() => setProf(true)}><UserRound size={16} aria-hidden="true" />Профіль</button></div>}
+    </>);
+    const dlEl = (<>
             {prof && <ProfileSheet ch={ch} onClose={() => setProf(false)} />}
             <Dialog open={more} onOpenChange={setMore}>
               <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet v3-tg-statsm">
@@ -731,7 +752,52 @@ export default function Telegram() {
                 <div className="v3-mxp-acts"><button type="button" className="is-grey" onClick={() => setMore(false)}>Закрити</button></div>
               </DialogContent>
             </Dialog>
-  </>);
+    </>);
+    if (web) return (<>{warnEl}{emptyEl}{cardsEl}{slipsEl}{kvEl}{mwEl}{honEl}{skEl}{prEl}{dlEl}</>);
+    // phone: the headline numbers in one row, every block one line that opens (design «Варіант B»)
+    const A = ch.all, today = ch.days[ch.days.length - 1] ?? 0, m0 = ch.money?.[0];
+    const profit = m0 ? (isUsd(m0.currency) ? m0.profit : m0.profitUsd ?? null) : null;
+    const nBets = (ch.money || []).reduce((a, x) => a + x.bets + (x.openBets ?? 0), 0), nOpen = (ch.money || []).reduce((a, x) => a + (x.openBets ?? 0), 0);
+    const hasHon = !!(A && (A.ours?.won || A.ours?.lost || A.mismatches || A.live || A.deleted || A.oddsHigh));
+    const hasSk = !!(ch.skill && (ch.skill.clv || ch.skill.best || ch.skill.copies));
+    const row = (k: string, Icon: typeof Ticket, title: string, sub: string, val: ReactNode, body?: ReactNode, go?: () => void) => {
+      const open = !go && accOpen === k;
+      return (
+        <div key={k} className={`v3-tg-ox${open ? " is-open" : ""}`}>
+          <button type="button" className="v3-tg-oxh" aria-expanded={go ? undefined : open} onClick={() => (go ? go() : setAccOpen(open ? null : k))}>
+            <span className="v3-tg-oxi"><Icon size={16} aria-hidden="true" /></span>
+            <span className="v3-tg-oxt"><b>{title}</b><small>{sub}</small></span>
+            {val != null && <em>{val}</em>}
+            {go ? <ChevronRight size={16} aria-hidden="true" className="v3-tg-oxc" /> : <ChevronDown size={16} aria-hidden="true" className="v3-tg-oxc" />}
+          </button>
+          {open && body && <div className="v3-tg-oxb">{body}</div>}
+        </div>
+      );
+    };
+    return (<>
+      {warnEl}
+      {ch.predictor && <button type="button" className={`v3-tg-predp${ch.predictor.on ? " is-ok" : ch.predictor.weak ? " is-bad" : ""}`} onClick={() => setPredWhy((x) => !x)} aria-expanded={predWhy}>{ch.predictor.on ? "✓ Впливає на предиктор" : "⏸ Не впливає на предиктор"}</button>}
+      {predWhy && ch.predictor && <p className="v3-tg-predw">{ch.predictor.on ? "Його ставки йдуть у шанс з вагою за ROI." : ch.predictor.why}</p>}
+      {ch.status !== "block" && <div className="v3-tg-ov">
+        <div className="v3-tg-ovk">
+          <span><small>Постів</small><b>{A?.posts ?? 0}</b><small>сьогодні {today}</small></span>
+          <span><small>Прогнозів</small><b>{A?.tips ?? ch.tips7d}</b><small>{A?.pending ? `${A.pending} ${plural(A.pending, "чекає", "чекають", "чекають")}` : "розпізнано " + (A?.recognized != null ? `${A.recognized}%` : "—")}</small></span>
+          <span><small>Вінрейт</small><b>{A?.winrate != null ? `${A.winrate}%` : "—"}</b><small>{A ? `${A.won}–${A.lost}` : ""}</small></span>
+          <span><small>ROI</small><b className={tone(A?.roi)}>{pct(A?.roi)}</b></span>
+        </div>
+        {row("money", Wallet, "Гроші за квитками", m0 ? `${nBets} ${plural(nBets, "ставка", "ставки", "ставок")}${nOpen ? ` · ${nOpen} у грі` : ""}` : "квитків із сумою ще не було",
+          m0 ? <b className={tone(profit ?? m0.profit)}>{profit != null ? cash(profit, "USD") : cash(m0.profit, m0.currency)}</b> : "—", <>{emptyEl}{cardsEl}{mwEl}</>)}
+        {hasHon && A && row("hon", ShieldCheck, "Наша перевірка", [A.honesty != null ? `чесність ${A.honesty}%` : "", A.ours?.onlyOurs ? `${A.ours.onlyOurs} не закрив` : ""].filter(Boolean).join(" · ") || "ROI за нашим рахунком",
+          <b className={tone(A.ours?.roi)}>{pct(A.ours?.roi)}</b>, honEl)}
+        {hasSk && ch.skill && row("sk", TrendingUp, "Уміння каналу", [ch.skill.clv ? "CLV" : "", ch.skill.best ? `найсильніший ${ch.skill.best.kind} ${pct(ch.skill.best.roi)}` : "", ch.skill.copies ? `копіює @${ch.skill.copies.from}` : ""].filter(Boolean).join(" · "),
+          ch.skill.clv ? <b className={tone(ch.skill.clv.avg)}>{ch.skill.clv.avg > 0 ? "+" : ""}{ch.skill.clv.avg}%</b> : null, skEl)}
+        {row("stats", BarChart3, "Статистика", "за грою, ставкою, турніром, кф", null, undefined, () => setMore(true))}
+        {row("prof", UserRound, "Профіль", "коли постить, звичайна ставка", null, undefined, () => setProf(true))}
+      </div>}
+      {slipsEl}
+      {dlEl}
+    </>);
+  };
   const t = data?.totals;
   // ═════════════ WEB (≥768 px): «Telegram · веб» — list + channel panel, the unrecognised queue + inline «Розібрати пост» ═════════════
   if (!phone) {
