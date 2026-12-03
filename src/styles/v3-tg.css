@@ -1020,3 +1020,7 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-chd > .v3-tg-books { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v3-tg-chd { margin-top: 2px; }
 .v3-tg-chd > .v3-tg-predp { flex-shrink: 0; margin: 0; padding: 2px 8px; font-size: 11.5px; line-height: 1.5; }
+/* rating sort chips on a grey track, like the post tabs */
+.v3-tg-rankc { gap: 2px; padding: 3px; border-radius: 13px; background: #eceef2; }
+.v3-tg-rankc button { flex: 1 0 auto; height: 34px; padding: 0 12px; border-radius: 10px; background: transparent; box-shadow: none; color: #11151c; }
+.v3-tg-rankc button.is-on { background: #fff; color: #11151c; box-shadow: 0 1px 3px rgba(16, 24, 40, .12); }
