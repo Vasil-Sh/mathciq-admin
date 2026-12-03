@@ -1008,3 +1008,4 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-fxl button.is-r { margin-left: auto; }
 .v3-tg-fxl button:disabled { opacity: .5; }
 .v3-tg-fixm .v3-tg-fixacts .v3-tg-reread { display: none; }
+.v3-tg-oxb .v3-tg-banks b { font-size: 15px; letter-spacing: -.01em; }

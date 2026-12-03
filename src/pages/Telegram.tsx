@@ -77,6 +77,22 @@ const RES = (p: TgPost): [string, string] | null =>
   p.kind === "bet" && p.result && (p.settledBy === "ours" || p.settledBy === "admin" || p.ourResult) ? RES0(p.result)
   : (p.kind === "bet" || p.reason === "Результат") && p.slip && SLIP[p.slip] ? SLIP[p.slip] : p.kind === "bet" ? RES0(p.result) : null;
 const CUR: Record<string, string> = { UAH: "₴", RUB: "₽", USD: "$", EUR: "€", USDT: "USDT", KZT: "₸" };
+type TgMoney = NonNullable<TgChannel["money"]>[number];
+/** The channel's money as one card in $: USDT is the dollar, other currencies by their rate; `parts` — what was staked in each. */
+function moneyList(ms: TgMoney[] | undefined): (TgMoney & { parts?: string })[] {
+  if (!ms?.length) return [];
+  const rate = (m: TgMoney) => m.currency === "USD" || m.currency === "USDT" ? 1 : m.staked && m.stakedUsd != null ? m.stakedUsd / m.staked : m.profit && m.profitUsd != null ? m.profitUsd / m.profit : null;
+  if ((ms.length === 1 && ms[0].currency !== "USDT") || ms.some((m) => rate(m) == null)) return ms;
+  const u = (m: TgMoney, v?: number) => (v || 0) * rate(m)!, S = (f: (m: TgMoney) => number) => Math.round(ms.reduce((a, m) => a + f(m), 0) * 100) / 100;
+  const staked = S((m) => u(m, m.staked)), profit = S((m) => u(m, m.profit));
+  const wSt = ms.reduce((a, m) => a + (m.roi != null ? u(m, m.staked) : 0), 0);
+  return [{
+    currency: "USD", staked, profit, profitUsd: profit, stakedUsd: staked, won: S((m) => u(m, m.won)), lost: S((m) => u(m, m.lost)), open: S((m) => u(m, m.open)),
+    bets: S((m) => m.bets), wins: S((m) => m.wins ?? 0), losses: S((m) => m.losses ?? 0), openBets: S((m) => m.openBets ?? 0),
+    roi: wSt ? Math.round(ms.reduce((a, m) => a + (m.roi != null ? m.roi * u(m, m.staked) : 0), 0) / wSt) : null,
+    parts: `з них: ${ms.map((m) => `${Math.round(m.staked).toLocaleString("uk-UA")} ${CUR[m.currency] || m.currency}`).join(" · ")}`,
+  }];
+}
 /** «Валюта квитків»: the currency of the channel's slips when they show a site's coins or no sign — set once, every slip takes it. */
 function CurrencyRow({ handle, value, onSaved }: { handle: string; value: string | null; onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
@@ -680,7 +696,7 @@ export default function Telegram() {
             {ch.status !== "block" && !ch.money?.length && <div className="v3-tg-bank is-empty"><div className="v3-tg-bankh"><span>Гроші каналу за квитками</span><b>—</b></div><small className="v3-tg-bankn">Квитків із сумою ставки ще не було — гроші порахуємо, коли канал покаже квиток зі ставкою.</small><CurrencyRow handle={ch.handle} value={ch.currency ?? null} onSaved={() => void load()} /></div>}
     </>);
     const cardsEl = (<>
-            {!!ch.money?.length && ch.money.map((m, mi) => { const c = CUR[m.currency] || m.currency, f = (n?: number) => `${(n || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ${c}`;
+            {!!ch.money?.length && moneyList(ch.money).map((m, mi) => { const c = CUR[m.currency] || m.currency, f = (n?: number) => `${(n || 0).toLocaleString("uk-UA", { maximumFractionDigits: Math.abs(n || 0) >= 1000 ? 0 : 2 })} ${c}`;
               // every bet of the channel is counted here — the ones without a sum («без суми») only by number (on the first currency's card)
               const sum = (k: "bets" | "wins" | "losses" | "openBets") => (ch.money || []).reduce((a, x) => a + (x[k] ?? 0), 0);
               const ns = mi > 0 || !ch.all ? { all: 0, w: 0, l: 0 } : { all: Math.max(0, (ch.all.tips ?? 0) - sum("bets") - sum("openBets")), w: Math.max(0, (ch.all.won ?? 0) - sum("wins")), l: Math.max(0, (ch.all.lost ?? 0) - sum("losses")) };
@@ -695,6 +711,7 @@ export default function Telegram() {
                 </div>
                 {m.roi != null && <small className="v3-tg-bankn">Окупність грошей <b className={tone(m.roi)}>{pct(m.roi)}</b> — прибуток на кожні 100 поставлених, великі ставки важать більше</small>}
                 {!!m.openBets && <small className="v3-tg-bankn">Ще в грі: {f(m.open)} · {m.openBets} {plural(m.openBets, "ставка", "ставки", "ставок")}</small>}
+                {m.parts && <small className="v3-tg-bankn">{m.parts}</small>}
                 {mi === 0 && <CurrencyRow handle={ch.handle} value={ch.currency ?? null} onSaved={() => void load()} />}
               </div>
             ); })}
@@ -755,7 +772,7 @@ export default function Telegram() {
     </>);
     if (web) return (<>{warnEl}{emptyEl}{cardsEl}{slipsEl}{kvEl}{mwEl}{honEl}{skEl}{prEl}{dlEl}</>);
     // phone: the headline numbers in one row, every block one line that opens (design «Варіант B»)
-    const A = ch.all, today = ch.days[ch.days.length - 1] ?? 0, m0 = ch.money?.[0];
+    const A = ch.all, today = ch.days[ch.days.length - 1] ?? 0, m0 = moneyList(ch.money)[0];
     const profit = m0 ? (isUsd(m0.currency) ? m0.profit : m0.profitUsd ?? null) : null;
     const nBets = (ch.money || []).reduce((a, x) => a + x.bets + (x.openBets ?? 0), 0), nOpen = (ch.money || []).reduce((a, x) => a + (x.openBets ?? 0), 0);
     const hasHon = !!(A && (A.ours?.won || A.ours?.lost || A.mismatches || A.live || A.deleted || A.oddsHigh));
