@@ -33,7 +33,7 @@ export interface FeedMatch {
   bestBook1?: string | null;
   bestBook2?: string | null;
   tier?: "S" | "A" | "B" | "C" | "D" | null;
-  maps?: { map: string; score1: number | null; score2: number | null }[];
+  maps?: { map: string; score1: number | null; score2: number | null; winner?: 1 | 2 }[];
 }
 
 /** Як приходить із GET /matches-history. */
@@ -82,7 +82,7 @@ export interface Match {
   /** Закриття (остання ціна перед стартом) і найкращий коефіцієнт серед букмекерів. */
   x1?: number | null; x2?: number | null; b1?: { c: number; book: string } | null; b2?: { c: number; book: string } | null;
   stage?: string; tier?: string | null;
-  maps?: { map: string; score1: number | null; score2: number | null }[];
+  maps?: { map: string; score1: number | null; score2: number | null; winner?: 1 | 2 }[];
 }
 
 export const GAME_LABEL: Record<Game, string> = { cs2: "CS2", dota2: "Dota 2" };

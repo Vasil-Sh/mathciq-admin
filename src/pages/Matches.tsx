@@ -81,10 +81,33 @@ function Teams({ m }: { m: Pick<Match, "t1" | "t2" | "logo1" | "logo2"> }) {
 }
 function Score({ m }: { m: Match }) {
   const has = m.s1 != null && m.s2 != null && (m.status !== "plan" || (m.s1 || 0) + (m.s2 || 0) > 0);
+  const lm = liveMapScore(m)?.split(" : ");
+  // live with the map's rounds: the rounds big, the series small beside them
+  if (lm) return <span className="v3-mx-score is-map" aria-label={`Рахунок карти ${lm.join(":")}, за картами ${m.s1}:${m.s2}`}><b><small>{m.s1}</small>{lm[0]}</b><b><small>{m.s2}</small>{lm[1]}</b></span>;
   return <span className="v3-mx-score" aria-label={has ? `Рахунок ${m.s1}:${m.s2}` : "Рахунку ще немає"}><b>{has ? m.s1 : "—"}</b><b>{has ? m.s2 : "—"}</b></span>;
 }
 function StatusTag({ s }: { s: MStatus }) {
   return <span className={`v3-tag ${ST_CLS[s]}${s === "live" ? " v3-mx-live" : ""}`}>{s === "live" && <i aria-hidden="true" />}{STATUS_LABEL[s]}</span>;
+}
+
+type MapRow = { n: number; map: string; score: string | null; win: string | null; live: boolean };
+/** Map by map: from the map scores (a win mark, or 13+ with a 2-round lead, or a later map started); with none,
+ *  the series score alone while one side has every map so far (1:0, 2:0). */
+function mapRows(m: Match): { rows: MapRow[]; bySeries: boolean } {
+  if (m.maps?.length) return { bySeries: false, rows: m.maps.map((x, k) => {
+    const a = x.score1 ?? 0, b = x.score2 ?? 0, scored = x.score1 != null && x.score2 != null;
+    const w = x.winner ?? (scored && a !== b && (k < m.maps!.length - 1 || m.status === "done" || (Math.max(a, b) >= 13 && Math.abs(a - b) >= 2)) ? (a > b ? 1 : 2) : null);
+    return { n: k + 1, map: x.map, score: scored ? `${a} : ${b}` : null, win: w ? (w === 1 ? m.t1 : m.t2) : null, live: !w };
+  }) };
+  const s1 = m.s1 ?? 0, s2 = m.s2 ?? 0;
+  if ((m.status !== "live" && m.status !== "done") || m.s1 == null || m.s2 == null || (s1 > 0 && s2 > 0) || s1 + s2 === 0) return { rows: [], bySeries: false };
+  return { bySeries: true, rows: Array.from({ length: s1 + s2 }, (_, k) => ({ n: k + 1, map: `Карта ${k + 1}`, score: null, win: s1 > 0 ? m.t1 : m.t2, live: false })) };
+}
+/** The round score of the map being played now, when the source has it. */
+function liveMapScore(m: Match): string | null {
+  if (m.status !== "live") return null;
+  const r = mapRows(m).rows, last = r[r.length - 1];
+  return last && last.live && last.score ? last.score : null;
 }
 
 export default function Matches() {
@@ -657,16 +680,17 @@ export default function Matches() {
       <button key={m.id} type="button" className={`v3-mxp-tile is-${m.status}`} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }} onClick={() => openM(m)}>
         <span className="v3-mxp-th">{head(m)}{gChip(m.game)}</span>
         <small className="v3-mxp-tt"><TourIcon src={m.tourLogo} /><span>{m.tournament || GAME_LABEL[m.game]}</span></small>
-        <span className="v3-mxp-tm"><Logo src={m.logo1} name={m.t1} size={30} /><b aria-label={sc ? `Рахунок ${m.s1}:${m.s2}` : "Рахунку ще немає"}>{sc ? `${m.s1} : ${m.s2}` : "– : –"}</b><Logo src={m.logo2} name={m.t2} size={30} /></span>
+        <span className="v3-mxp-tm"><Logo src={m.logo1} name={m.t1} size={30} />{(() => { const lm = liveMapScore(m); return lm ? <span className="v3-mxp-lv"><b aria-label={`Рахунок карти ${lm}`}>{lm}</b><small>карти {m.s1} : {m.s2}</small></span> : <b aria-label={sc ? `Рахунок ${m.s1}:${m.s2}` : "Рахунку ще немає"}>{sc ? `${m.s1} : ${m.s2}` : "– : –"}</b>; })()}<Logo src={m.logo2} name={m.t2} size={30} /></span>
         <span className="v3-mxp-tn"><strong>{m.t1}</strong><strong>{m.t2}</strong></span>
         {chips(m)}
       </button>
     ) : (
       <button key={m.id} type="button" className={`v3-mxp-card is-${m.status}`} style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }} onClick={() => openM(m)}>
         <span className="v3-mxp-ch">{head(m)}{gChip(m.game)}<span className="v3-mxp-tour"><TourIcon src={m.tourLogo} /><span>{[m.tournament, m.bo].filter(Boolean).join(" · ")}</span></span><ChevronRight size={15} className="v3-mxp-chev" aria-hidden="true" /></span>
-        {[[m.t1, m.logo1, m.s1], [m.t2, m.logo2, m.s2]].map(([n, l, s], k) => (
-          <span key={k} className={`v3-mxp-team${dim ? " is-dim" : ""}${m.status === "off" ? " is-off" : ""}`}><Logo src={l as string | null} name={n as string} size={22} /><strong>{n as string}</strong><b>{sc ? String(s) : ""}</b></span>
-        ))}
+        {(() => { const lm = liveMapScore(m)?.split(" : "); return [[m.t1, m.logo1, m.s1], [m.t2, m.logo2, m.s2]].map(([n, l, s], k) => (
+          <span key={k} className={`v3-mxp-team${dim ? " is-dim" : ""}${m.status === "off" ? " is-off" : ""}`}><Logo src={l as string | null} name={n as string} size={22} /><strong>{n as string}</strong>
+            {lm ? <b className="v3-mxp-lvr"><small>{String(s)}</small>{lm[k]}</b> : <b>{sc ? String(s) : ""}</b>}</span>
+        )); })()}
         {chips(m)}
       </button>
     );
@@ -740,17 +764,15 @@ export default function Matches() {
         <div className="v3-mxp-dh">{head(m)}{gChip(m.game)}</div>
         <div className="v3-mxp-vs">
           {vsSide(m, 1)}
-          <b aria-label={sc ? `Рахунок ${m.s1}:${m.s2}` : "Рахунку ще немає"}>{sc ? `${m.s1} : ${m.s2}` : "– : –"}</b>
+          {(() => { const lm = liveMapScore(m); return lm ? <span className="v3-mxp-lv"><b aria-label={`Рахунок карти ${lm}`}>{lm}</b><small aria-label={`Рахунок за картами ${m.s1}:${m.s2}`}>карти {m.s1} : {m.s2}</small></span>
+            : <b aria-label={sc ? `Рахунок ${m.s1}:${m.s2}` : "Рахунку ще немає"}>{sc ? `${m.s1} : ${m.s2}` : "– : –"}</b>; })()}
           {vsSide(m, 2)}
         </div>
         <dl className="v3-mxp-kv">
           <div><dt>Турнір</dt><dd>{[m.tournament || "не вказано", m.stage, m.tier ? `тир ${m.tier}` : "", m.bo].filter(Boolean).join(" · ")}</dd></div>
-          {m.maps && <div className="v3-mxp-mapsrow"><dt>Карти</dt><dd className="v3-mxp-maps">{m.maps.map((x, k) => {
-            // a map is won once a side reached 13 with a 2-round lead, or a later map has started
-            const a = x.score1 ?? 0, b = x.score2 ?? 0, done = x.score1 != null && x.score2 != null && (k < m.maps!.length - 1 || m.status === "done" || (Math.max(a, b) >= 13 && Math.abs(a - b) >= 2));
-            const w = done && a !== b ? (a > b ? m.t1 : m.t2) : null;
-            return <span key={k} className={done ? "" : "is-live"}><i>{k + 1}</i><em>{x.map}</em><b>{x.score1 ?? "–"} : {x.score2 ?? "–"}</b><small>{w ? `✓ ${w}` : "йде"}</small></span>;
-          })}</dd></div>}
+          {(() => { const { rows, bySeries } = mapRows(m); return rows.length ? <div className="v3-mxp-mapsrow"><dt>Карти</dt><dd className="v3-mxp-maps">{rows.map((r) =>
+            <span key={r.n} className={`${r.live ? "is-live" : ""}${r.score ? "" : " no-sc"}`}><i>{r.n}</i><em>{r.map}</em><b>{r.score ?? ""}</b><small>{r.win ? `✓ ${r.win}` : "йде"}</small></span>)}
+            {bySeries && <small className="v3-mxp-mapsn">за рахунком серії — рахунків карт джерело не дає</small>}</dd></div> : null; })()}
           <div><dt>Початок</dt><dd>{m.day === today ? m.time : `${dayShort(m.day)} · ${m.time}`} · Київ</dd></div>
           {m.c1 != null && m.c2 != null && <div><dt>Коефіцієнти</dt><dd className="v3-mxp-odds">{([[m.c1, m.o1, m.t1], [m.c2, m.o2, m.t2]] as const).map(([c, o, t], k) => { const mv = oddsMove(c, o); return <span key={k} aria-label={`${t}: ${mv.now}${mv.from ? `, на відкритті ${mv.from}` : ""}`}><b>{mv.now}</b>{mv.dir && <i className={`is-${mv.dir}`}>{mv.dir === "down" ? "↓" : "↑"} з {mv.from}</i>}</span>; })}</dd></div>}
           {m.x1 != null && m.x2 != null && <div><dt>Закриття</dt><dd>{oddsMove(m.x1, null).now} · {oddsMove(m.x2, null).now}<small className="v3-mxp-ksub">остання ціна перед стартом</small></dd></div>}

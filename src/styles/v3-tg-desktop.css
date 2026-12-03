@@ -376,6 +376,24 @@
   body:has(.v3-tg) .v3-mxp-pmode button.is-on {background: #fff; color: #11151c; font-weight: 600; box-shadow: 0 1px 2px rgba(16, 24, 40, .08);}
   body:has(.v3-tg) .v3-mxp-pmode button:disabled {opacity: .55;}
   body:has(.v3-tg) .v3-mxp-pmode .v3-mxp-pmode-h {font-weight: 500; color: #8a93a2;}
+  body:has(.v3-tg) .v3-mxp-mapsrow {align-items: flex-start !important;}
+  body:has(.v3-tg) .v3-mxp-mapsrow .v3-mxp-maps {display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex: 1; min-width: 0;}
+  body:has(.v3-tg) .v3-mxp-maps > span {display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; grid-template-areas: "n m s" "n w w"; column-gap: 8px; text-align: right;}
+  body:has(.v3-tg) .v3-mxp-maps > span i {grid-area: n; font-style: normal; color: #8a91a1; text-align: left;}
+  body:has(.v3-tg) .v3-mxp-maps > span em {grid-area: m; font-style: normal; text-align: left;}
+  body:has(.v3-tg) .v3-mxp-maps > span b {grid-area: s;}
+  body:has(.v3-tg) .v3-mxp-maps > span small {grid-area: w; font-size: 11.5px; color: #1f7a45; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+  body:has(.v3-tg) .v3-mxp-maps > span.is-live small {color: #c2341f;}
+  body:has(.v3-tg) .v3-mxp-lv {display: flex; flex-direction: column; align-items: center; gap: 2px;}
+  body:has(.v3-tg) .v3-mxp-lv small {font-size: 12px; font-weight: 600; color: #6b7384; white-space: nowrap;}
+  body:has(.v3-tg) .v3-mxp-maps .v3-mxp-mapsn {font-size: 11px; color: #8a91a1; font-weight: 400; text-align: left;}
+  body:has(.v3-tg) .v3-mxp-vs .v3-mxp-lv > b {font-size: 32px; font-weight: 300; letter-spacing: .02em; font-variant-numeric: tabular-nums;}
+  body:has(.v3-tg) .v3-mxp-tm .v3-mxp-lv > b {font-size: 18px;}
+  body:has(.v3-tg) .v3-mxp-tm .v3-mxp-lv > small {font-size: 10.5px;}
+  body:has(.v3-tg) .v3-mxp-lvr {display: inline-flex; align-items: baseline; gap: 8px;}
+  body:has(.v3-tg) .v3-mxp-lvr small {font-size: 12px; font-weight: 600; color: #8a91a1;}
+  body:has(.v3-tg) .v3-mxp-maps > span.no-sc {grid-template-areas: "n m w";}
+  body:has(.v3-tg) .v3-mxp-maps > span.no-sc b {display: none;}
   body:has(.v3-tg) .v3-tg .v3-hero .v3-chips {display: flex; gap: 8px;}
   body:has(.v3-tg) .v3-tg .v3-mx-rf {width: 40px; height: 40px; padding: 0; justify-content: center; border: 0; border-radius: 12px; background: #fff; color: #11151c; box-shadow: 0 1px 2px rgba(16, 24, 40, .06);}
   body:has(.v3-tg) .v3-sheet.v3-tg-sheet {grid-template-columns: minmax(0, 1fr); max-height: calc(100dvh - 96px); padding-top: 30px !important; background: #fff !important; color: #11151c;}

@@ -338,3 +338,5 @@
 .v3-mx-upstop strong { display: block; font-size: 14px; font-weight: 600; }
 .v3-mx-upstop small { display: block; margin-top: 2px; color: #a8b0bf; font-size: 12px; line-height: 1.45; }
 .v3-mx-up.is-stopped .v3-mx-bars { opacity: .45; }
+.v3-mx-score.is-map b { display: inline-flex; align-items: baseline; gap: 8px; }
+.v3-mx-score.is-map b small { min-width: 10px; font-size: 12px; font-weight: 600; color: #8a91a1; text-align: right; }

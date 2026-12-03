@@ -559,3 +559,18 @@
   .v3-mxp-maps > span small { grid-area: w; font-size: 11.5px; color: #1f7a45; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .v3-mxp-maps > span.is-live small { color: #c2341f; }
 }
+/* live: the map's round score big, the series under it */
+@media (max-width: 767px) {
+  .v3-mxp-lv { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .v3-mxp-lv small { font-size: 12px; font-weight: 600; color: #6b7384; white-space: nowrap; }
+  .v3-mxp-maps .v3-mxp-mapsn { font-size: 11px; color: #8a91a1; font-weight: 400; text-align: left; }
+}
+@media (max-width: 767px) {
+  .v3-mxp-vs .v3-mxp-lv > b { font-size: 32px; font-weight: 300; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  .v3-mxp-tm .v3-mxp-lv > b { font-size: 18px; }
+  .v3-mxp-tm .v3-mxp-lv > small { font-size: 10.5px; }
+  .v3-mxp-lvr { display: inline-flex; align-items: baseline; gap: 8px; }
+  .v3-mxp-lvr small { font-size: 12px; font-weight: 600; color: #8a91a1; }
+  .v3-mxp-maps > span.no-sc { grid-template-areas: "n m w"; }
+  .v3-mxp-maps > span.no-sc b { display: none; }
+}
