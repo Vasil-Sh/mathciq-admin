@@ -21,6 +21,8 @@ const PQ_LABEL: Partial<Record<keyof TgPostQuery, Record<string, string>>> = {
   result: { Win: "Виграш", Loss: "Програш", open: "У грі", Void: "Повернення" }, book: {},
   stake: { with: "з сумою", without: "без суми", big: "велика (5× звичайної)" }, game: { cs2: "CS2", dota2: "Dota 2" },
 };
+/** Shorter names on the filter tiles. */
+const PQ_SHORT: Record<string, string> = { with: "З сумою", without: "Без суми", big: "Велика (5×)" };
 /** «@handle», or «приватний» for a channel read through our account (handle «priv-<id>»). */
 const at = (h: string) => (h.startsWith("priv-") ? "приватний" : `@${h}`);
 const plural = (n: number, a: string, b: string, c: string) => { const m = n % 10, h = n % 100; return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c; };
@@ -1191,12 +1193,12 @@ export default function Telegram() {
         <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet v3-tg-pqsheet">
           <DialogTitle>Фільтр постів</DialogTitle>
           <DialogDescription>{ch?.title || (ch ? at(ch.handle) : "")}</DialogDescription>
-          {(Object.keys(PQ_LABEL) as (keyof TgPostQuery)[]).filter((k) => k !== "q").map((k) => (
-            <div key={k} className="v3-tg-pqg"><small>{PQ_TITLE[k]}</small><div>
+          {(Object.keys(PQ_LABEL) as (keyof TgPostQuery)[]).filter((k) => k !== "q").map((k) => { const opts = k === "book" ? [...new Map((ch?.bookmakers || []).map((b) => [b.toLowerCase(), b] as const)).entries()] : Object.entries(PQ_LABEL[k] || {}), n = opts.length + 1; return (
+            <div key={k} className="v3-tg-pqg"><small>{PQ_TITLE[k]}</small><div style={{ ["--c" as string]: n === 4 ? 2 : Math.min(3, n) }}>
               <button type="button" className={!pq[k] ? "is-on" : ""} onClick={() => setPq({ ...pq, [k]: undefined })}>{k === "stake" ? "Будь-яка" : "Усі"}</button>
-              {(k === "book" ? [...new Map((ch?.bookmakers || []).map((b) => [b.toLowerCase(), b] as const)).entries()] : Object.entries(PQ_LABEL[k] || {})).map(([v, l]) => <button key={v} type="button" className={pq[k] === v ? "is-on" : ""} onClick={() => setPq({ ...pq, [k]: v as never })}>{l}</button>)}
+              {opts.map(([v, l]) => <button key={v} type="button" className={pq[k] === v ? "is-on" : ""} onClick={() => setPq({ ...pq, [k]: v as never })}>{PQ_SHORT[v] || l}</button>)}
             </div></div>
-          ))}
+          ); })}
           <div className="v3-tg-pqgo"><button type="button" className="is-grey" onClick={() => { setPqOpen(false); applyPq(pqText.trim() ? { q: pqText.trim() } : {}); }}>Скинути</button><button type="button" className="is-dark" onClick={() => { setPqOpen(false); applyPq(pq); }}>Показати пости</button></div>
         </DialogContent>
       </Dialog>

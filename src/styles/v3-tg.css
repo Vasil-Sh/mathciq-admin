@@ -1010,3 +1010,8 @@ b > small.v3-tg-pend.v3-tg-pend svg { display: inline-block; flex-shrink: 0; mar
 .v3-tg-fixm .v3-tg-fixacts .v3-tg-reread { display: none; }
 .v3-tg-oxb .v3-tg-banks b { font-size: 15px; letter-spacing: -.01em; }
 .v3-tg-ovk span { align-items: center; text-align: center; }
+/* post filter: equal tiles in a grid (design «Фільтр постів · 2») */
+.v3-tg-pqg > div { display: grid; grid-template-columns: repeat(var(--c, 3), minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; overflow: visible; }
+.v3-tg-pqg button { height: 42px; padding: 0 8px; border-radius: 12px; background: #eef0f4; box-shadow: none; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v3-tg-pqg button.is-on { background: #11151c; color: #fff; }
+.v3-tg-pqgo { margin-top: 8px; }
