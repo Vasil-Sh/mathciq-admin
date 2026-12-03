@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock, Download, SlidersHorizontal, UserRound, GitBranch, Wallet, ShieldCheck, TrendingUp } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, History, Info, Trophy, LayoutGrid, List, Pencil, Play, Plus, RefreshCw, Search, Send, Square, Ticket, Trash2, X, BarChart3, Clock, Download, SlidersHorizontal, UserRound, GitBranch, Wallet, ShieldCheck, TrendingUp, Target, Undo2, Repeat2, CircleHelp, Sigma } from "lucide-react";
 import { toast } from "sonner";
 import PillTrack from "@/components/PillTrack";
 import RollingNumber from "@/components/RollingNumber";
@@ -1383,8 +1383,11 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
   const [sum, setSum] = useState("");
   const [remember, setRemember] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [fxOpen, setFxOpen] = useState<string | null>(null);
+  const phoneFx = useMedia("(max-width: 767px)");
   useEffect(() => {
     if (!post) return;
+    setFxOpen(post.matchId ? null : "match");
     setMatch(post.matchId && post.team1 && post.team2 ? { id: post.matchId, game: (post.game as TgMatch["game"]) || "cs2", team1: post.team1, team2: post.team2, start: "" } : null);
     setPickM(!post.matchId); setQ(""); setLine("2.5"); setOver(true); setRemember(false);
     setSum(post.stake != null ? String(post.stake) : "");
@@ -1519,11 +1522,92 @@ function FixSheet({ post, online, onClose, onDone, inline }: { post: TgPost | nu
             <button type="button" className="is-green" disabled={!online || saving || (kind === "bet" && !match)} onClick={() => void save(kind === "bet" ? "bet" : "other")}>{saving ? "Зберігаємо…" : kind === "bet" ? "Зберегти прогноз" : "Зберегти"}</button>
           </div>
         </>;
+  // phone: what we read as one sentence, the type as tiles, every other piece one line that opens (design «Розібрати пост · A»)
+  const t1 = match?.team1 || "Команда 1", t2 = match?.team2 || "Команда 2", tm = side === 2 ? t2 : t1, sg = plus ? "+" : "−";
+  const hasSide = mk === "p1" || mk === "p2" || mk === "hcp" || (mk === "map" && mapK !== "total");
+  const hasOver = mk === "total" || (mk === "map" && mapK === "total"), hasLine = mk === "total" || mk === "hcp" || (mk === "map" && mapK !== "win"), isHcp = mk === "hcp" || (mk === "map" && mapK === "hcp");
+  const head: ReactNode = mk === "p1" || mk === "p2" ? <>Перемога <em>{mk === "p2" ? t2 : t1}</em></>
+    : mk === "map" && mapK === "win" ? <>{tm} <em>виграє карту {mapN}</em></>
+    : mk === "map" && mapK === "hcp" ? <>{tm} <em>{sg}{line} раунда</em> на карті {mapN}</>
+    : mk === "map" ? <><em>{over ? "Більше" : "Менше"} {line} раундів</em> на карті {mapN}</>
+    : mk === "total" ? <>Тотал карт <em>{over ? "більше" : "менше"} {line}</em></>
+    : <>{tm} <em>{sg}{line}</em> по картах</>;
+  const mkL = mk === "p1" || mk === "p2" ? "Перемога в матчі" : mk === "total" ? "Тотал карт" : mk === "hcp" ? "Фора карт" : `${mapK === "win" ? "Переможець карти" : mapK === "hcp" ? "Фора раундів" : "Тотал раундів"} · карта ${mapN}`;
+  const RES_L = { auto: "Авто · з квитка", pending: "Очікує", Win: "Виграш", Loss: "Програш", Void: "Повернення" } as const;
+  const cur = CUR[post?.currency || ""] || post?.currency || "";
+  const KIND_I = { bet: Target, info: Info, void: Undo2, repeat: Repeat2, poll: CircleHelp, summary: Sigma } as const;
+  const xrow = (k: string, l: string, v: ReactNode, body?: ReactNode) => { const open = fxOpen === k; return (
+    <div key={k} className={`v3-tg-fxr${open ? " is-open" : ""}`}>
+      <button type="button" className="v3-tg-fxrh" aria-expanded={open} onClick={() => setFxOpen(open ? null : k)}><small>{l}</small><b>{v}</b><ChevronRight size={16} aria-hidden="true" /></button>
+      {open && body && <div className="v3-tg-fxrb">{body}</div>}
+    </div>
+  ); };
+  const bodyM = post && <>
+          <Title>Розібрати пост</Title>
+          <Desc>{post.title || `@${post.handle}`} · {when(post.postedAt)}{post.bookmaker ? ` · ${post.bookmaker}` : ""}</Desc>
+          {post.doubt && <p className="v3-tg-doubt"><b>Сумнівно.</b> {post.doubt}. Перевірте й збережіть — або «Перечитати».</p>}
+          <Shots urls={post.photos} big />
+          {post.text && <div className="v3-tg-ftx">{mark(post.text)}</div>}
+          {post.ocr && <details className="v3-tg-ocr"><summary>Прочитано зі скріну</summary><div>{mark(post.ocr)}</div></details>}
+          {post.reason && <p className="v3-tg-warn">{post.reason}</p>}
+          {!!post.legs?.length && <div className="v3-tg-flegs"><span className="v3-tg-fl">Експрес · {post.legs.length} {plural(post.legs.length, "подія", "події", "подій")}{post.odds ? ` · кф ${odds(post.odds)}` : ""}</span><Legs p={post} /></div>}
+          {post.mismatch && (() => { const ch = post.result === "Win" ? "Виграш" : "Програш", us = post.ourResult === "Win" ? "Виграш" : "Програш"; return <div className="v3-tg-mm">
+            <p className="v3-tg-mmq">Результат не збігся. Який правильний?</p>
+            <dl className="v3-tg-mmrows"><div><dt>Канал написав</dt><dd>{ch}</dd></div><div><dt>{post.score ? `Рахунок матчу ${post.score} дає` : "Наша перевірка дає"}</dt><dd>{us}</dd></div></dl>
+            <div className="v3-mxp-acts"><button type="button" className="is-grey" disabled={!online || saving} onClick={() => void resolve("channel")}>{ch} · як у каналу</button><button type="button" className="is-green" disabled={!online || saving} onClick={() => void resolve("ours")}>{us} · за рахунком</button></div>
+          </div>; })()}
+          <div className="v3-tg-fx">
+            <div className="v3-tg-fxk"><small>Що це за пост</small>
+              <div className="v3-tg-fxtiles" role="radiogroup" aria-label="Тип поста">{KINDS.map(([k, l]) => { const I = KIND_I[k]; return <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? "is-on" : ""} onClick={() => setKind(k)}><I size={17} aria-hidden="true" /><b>{l}</b></button>; })}</div>
+              {kind === "void" && <small className="v3-tg-note">Ставку повернули: у гроші й вінрейт не йде. Повернення ставки на матч із нашого списку — «Прогноз» і результат «Повернення».</small>}
+            </div>
+            {kind === "bet" && <>
+              <div className="v3-tg-fxs"><small>{match ? "Прочитали так · натисніть рядок, щоб змінити" : "Оберіть матч, щоб зберегти прогноз"}</small><b>{head}</b><span>{match ? `${t1} — ${t2}` : "матч не вибрано"} · кф {kf || "—"}{sum ? ` · ${sum} ${cur}` : ""}</span></div>
+              {xrow("match", "Матч", match ? `${t1} — ${t2}` : <span className="is-need">Обрати</span>, <>
+                <label className="v3-tg-msearch"><Search size={16} aria-hidden="true" /><input value={q} onChange={(e) => { setQ(e.target.value); setPickM(true); }} onFocus={() => setPickM(true)} placeholder="Команда" aria-label="Пошук матчу" />{q && <button type="button" aria-label="Очистити" onClick={() => setQ("")}><X size={14} /></button>}</label>
+                <div className="v3-tg-mlist">{(found || []).slice(0, 6).map((m) => <button key={m.id} type="button" className={match?.id === m.id ? "is-on" : ""} onClick={() => { setMatch(m); setPickM(false); setFxOpen(null); }}><span>{m.team1} — {m.team2}</span><small>{m.game === "cs2" ? "CS2" : "Dota 2"} · {m.status === "live" ? "наживо" : m.status === "finished" ? `завершено · ${when(m.start)}` : when(m.start)}</small></button>)}{found && !found.length && <small className="v3-tg-note">Нічого не знайдено</small>}</div>
+              </>)}
+              {xrow("bet", "Ставка", mkL, <>
+                <div className="v3-tg-ropts" role="radiogroup" aria-label="Ставка">
+                  {opt("p1", `Перемога ${t1}`, "П1")}{opt("p2", `Перемога ${t2}`, "П2")}
+                  <div className="v3-tg-ropts3">{opt("map", "Карта")}{opt("total", "Тотал карт")}{opt("hcp", "Фора")}</div>
+                </div>
+                {mk === "map" && <div className="v3-tg-seg3 v3-tg-mapk" role="radiogroup" aria-label="Ставка на карту">{([["win", "Переможець"], ["hcp", "Фора раундів"], ["total", "Тотал раундів"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={mapK === k} className={mapK === k ? "is-on" : ""} onClick={() => { setMapK(k); if (k === "hcp" && Number(line) < 3) setLine("4.5"); if (k === "total" && Number(line) < 10) setLine("26.5"); }}>{l}</button>)}</div>}
+              </>)}
+              <div className="v3-tg-fxf">
+                {(hasSide || hasOver || hasLine) && <div className="v3-tg-fxfr">
+                  {hasSide && <label className="is-w"><span>Команда</span><select value={mk === "p1" || mk === "p2" ? (mk === "p2" ? 2 : 1) : side} onChange={(e) => { const v = Number(e.target.value) as 1 | 2; if (mk === "p1" || mk === "p2") setMk(v === 2 ? "p2" : "p1"); setSide(v); }}><option value={1}>{t1}</option><option value={2}>{t2}</option></select></label>}
+                  {hasOver && <label className="is-w"><span>Тотал</span><select value={over ? "o" : "u"} onChange={(e) => setOver(e.target.value === "o")}><option value="o">Більше</option><option value="u">Менше</option></select></label>}
+                  {hasLine && <label className="is-line"><span>Лінія</span><span className="v3-tg-fxin">{isHcp && <button type="button" aria-label={plus ? "Плюсова фора — змінити на мінусову" : "Мінусова фора — змінити на плюсову"} onClick={() => setPlus((x) => !x)}>{sg}</button>}<input inputMode="decimal" value={line} onChange={(e) => setLine(e.target.value)} /></span></label>}
+                </div>}
+                <div className="v3-tg-fxfr">
+                  {mk === "map" && <label><span>Карта</span><select value={mapN} onChange={(e) => setMapN(Number(e.target.value))}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+                  <label><span>Кф</span><input inputMode="decimal" value={kf} onChange={(e) => setKf(e.target.value)} placeholder="1.85" /></label>
+                  <label className="is-w"><span>Сума</span><span className="v3-tg-fxin"><input inputMode="decimal" value={sum} onChange={(e) => setSum(e.target.value)} placeholder="—" /><em>{cur}</em></span></label>
+                </div>
+                {(() => { const so = slipOdds(post), v = Number(kf.replace(",", ".")); return so && (!v || Math.abs(v - so) > 0.05) ? <p className="v3-tg-kfwarn">На квитку кф <b>{odds(so)}</b> (виплата {post.payout} ÷ ставка {post.stake}){v ? " — введений відрізняється" : ""}<button type="button" onClick={() => setKf(String(so))}>Взяти {odds(so)}</button></p> : null; })()}
+                {(mk === "p1" || mk === "p2") && <label className="v3-tg-rem"><input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /><i aria-hidden="true"><Check size={13} strokeWidth={3} /></i>Запам’ятати для каналу: кф без команди — ставка на {mk === "p2" ? "другу" : "першу"}</label>}
+              </div>
+              {xrow("res", "Результат", RES_L[res], <>
+                <div className="v3-tg-seg3 is-5 v3-tg-resseg" role="radiogroup" aria-label="Результат">{([["auto", "Авто"], ["pending", "Очікує"], ["Win", "Виграш"], ["Loss", "Програш"], ["Void", "Повернення"]] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={res === k} className={`${res === k ? "is-on" : ""} is-${k}`} onClick={() => setRes(k)}>{l}</button>)}</div>
+                <small className="v3-tg-note">«Авто» — з квитка, потім наша перевірка за рахунком. «Очікує» — закриє наша перевірка.</small>
+              </>)}
+            </>}
+          </div>
+          <div className="v3-tg-fxl">
+            {kind === "bet" && !post.partOf && post.postId < 1e6 && <button type="button" disabled={!online || saving} onClick={() => void addExtra()}><Plus size={15} aria-hidden="true" />Ще ставка з цього скріну</button>}
+            {post.handle && <button type="button" className="is-r" disabled={!online || saving} onClick={() => void reread()}><RefreshCw size={14} aria-hidden="true" />Перечитати</button>}
+          </div>
+          <div className="v3-mxp-acts v3-tg-fixacts">
+            <button type="button" className="is-grey" onClick={onClose}>Скасувати</button>
+            <button type="button" className="is-green" disabled={!online || saving || (kind === "bet" && !match)} onClick={() => void save(kind === "bet" ? "bet" : "other")}>{saving ? "Зберігаємо…" : kind === "bet" ? "Зберегти прогноз" : "Зберегти"}</button>
+          </div>
+        </>;
   if (inline) return <aside key={post ? `${post.handle}/${post.postId}` : "none"} className="v3-adw-card v3-tg-sheet v3-tg-fix v3-tgw-fix">{body}</aside>;
   return (
     <Dialog open={!!post} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="v3-sheet v3-pay-sheet v3-tg-sheet v3-tg-fix">
-        {body}
+      <DialogContent className={`v3-sheet v3-pay-sheet v3-tg-sheet v3-tg-fix${phoneFx ? " v3-tg-fixm" : ""}`}>
+        {phoneFx ? bodyM : body}
       </DialogContent>
     </Dialog>
   );
