@@ -1679,6 +1679,13 @@
   .v3-tg-statsm .v3-tgs-row { display: none; }
   .v3-tg-statsm .v3-tgs-two { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
   .v3-tg-statsm .v3-tgs-two > :only-child { grid-column: 1 / -1; }
+  /* the cards below the chart flow into two columns like a masonry: no grey holes under a short card */
+  .v3-tg-statsm .v3-tgs-flow { display: block; columns: 2; column-gap: 10px; }
+  .v3-tg-statsm .v3-tgs-flow > .v3-tgs-two { display: contents; }
+  .v3-tg-statsm .v3-tgs-flow .v3-tgs-card { break-inside: avoid; margin-bottom: 10px; }
+  /* the chart card grows to the side column's height; the plot takes the extra room */
+  .v3-tg-statsm .v3-tgs-main { align-items: stretch; }
+  .v3-tg-statsm .v3-tgs-main > .v3-tgs-chart .v3-tgs-plot { flex: 1 1 auto; min-height: 210px; height: auto; }
   .v3-tg-statsm .v3-tgs-wrr { grid-template-columns: minmax(90px, .7fr) minmax(0, 1.6fr) 44px; grid-template-areas: "n b p"; }
   .v3-tg-statsm .v3-tgs-wrr > strong { text-align: right; }
   .v3-tg-slipsm .v3-tg-slips { display: flex; flex-direction: column; gap: 6px; }
@@ -1694,7 +1701,7 @@
   .v3-tgw-slr > b.is-why { color: #9aa1ad; font-size: 11px; font-weight: 500; }
   .v3-tgw-slr.is-off { opacity: .6; }
 
-  @media (max-width: 1100px) { .v3-tgw-split { grid-template-columns: minmax(0, 1fr); } .v3-tgw-panel, .v3-tgw-fix, .v3-tgw-pick { position: static; max-height: none; } .v3-tg-statsm .v3-tgs-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .v3-tg-statsm .v3-tgs-main, .v3-tg-statsm .v3-tgs-two { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 1100px) { .v3-tgw-split { grid-template-columns: minmax(0, 1fr); } .v3-tgw-panel, .v3-tgw-fix, .v3-tgw-pick { position: static; max-height: none; } .v3-tg-statsm .v3-tgs-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .v3-tg-statsm .v3-tgs-main, .v3-tg-statsm .v3-tgs-two { grid-template-columns: minmax(0, 1fr); } .v3-tg-statsm .v3-tgs-flow { columns: 1; } }
   @media (max-width: 900px) { .v3-tgw-cols { grid-template-columns: minmax(0, 2fr) 72px 64px minmax(0, 1fr) 104px; } .v3-tgw-cols > :nth-child(2) { display: none; } }
 }
 @media (min-width: 768px) and (prefers-reduced-motion: reduce) { .v3-tgw-posts, .v3-tgw-plist li, .v3-tgw-panel, .v3-tgw-un, .v3-tgw-fix, .v3-tgw-bars i { animation: none !important; } }

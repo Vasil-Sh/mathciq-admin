@@ -1348,6 +1348,7 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
       <div className="v3-tgs-tiles">{tiles.map((t) => <div key={t.k} className={`v3-tgs-tile is-${t.k}`}><span>{t.l}</span><b className={t.c}>{t.v}</b><small>{t.n}</small></div>)}</div>
       {warn}
       <div className="v3-tgs-main">{chart}{(months || chase || big) && <div className="v3-tgs-side">{months}{big}{chase}</div>}</div>
+      <div className="v3-tgs-flow">
       {(st.honesty || st.clv) && <div className="v3-tgs-two">
         {st.honesty && <div className="v3-tgs-card v3-tgs-hon"><span className="v3-tgs-hh"><b className="v3-tgs-h">Що канал робить із програшами</b>{st.honesty.score != null && <strong className={st.honesty.score >= 90 ? "is-ok" : st.honesty.score < 75 ? "is-bad" : "is-mid"} title="Частка розрахованих прогнозів без цих випадків">{st.honesty.score}%</strong>}</span>
           <small>Чи не ховає програші: справа — частка розрахованих прогнозів, з якими все чесно</small>
@@ -1360,6 +1361,7 @@ function ChannelStats({ handle, ch }: { handle: string; ch?: TgChannel }) {
       {(st.byGame.length > 0 || st.byMarket.length > 0) && <div className="v3-tgs-two">{rows("Вінрейт за грою", st.byGame)}{rows("Вінрейт за ставкою", st.byMarket)}</div>}
       {(!!st.byTier?.length || !!st.byOdds?.length) && <div className="v3-tgs-two">{rows("За рівнем турніру", st.byTier || [])}{rows("За коефіцієнтом", st.byOdds || [])}</div>}
       {(st.byWeekday?.length ?? 0) > 1 && <div className="v3-tgs-two">{rows("За днем тижня", st.byWeekday || [])}</div>}
+      </div>
       {st.summaries.length > 0 && <div className="v3-tgs-card v3-tg-claims"><b className="v3-tgs-h">Підсумки каналу і наші дані</b>
         {st.summaries.map((x) => <p key={x.at}>{when(x.at)}{x.period ? ` · ${x.period}` : ""}: канал <b>{x.claimed.won ?? "?"}/{x.claimed.total ?? "?"}</b> · у нас <b className={x.claimed.won != null && x.ours.total && x.claimed.won > x.ours.won ? "is-bad" : ""}>{x.ours.won}/{x.ours.total}</b></p>)}
       </div>}
