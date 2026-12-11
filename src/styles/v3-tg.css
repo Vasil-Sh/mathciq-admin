@@ -34,7 +34,10 @@ small.v3-tg-note { display: block; padding: 0; background: none; margin-top: -4p
 .v3-tg-sheet { gap: 0; }
 .v3-tg-sheet > h2 { margin: 0; font-size: 20px; font-weight: 600; }
 .v3-tg-sheet > p:first-of-type { margin: 2px 0 0; }
-.v3-tg-sh { display: flex; align-items: center; gap: 12px; }
+.v3-tg-sh { display: flex; align-items: flex-start; gap: 12px; }
+/* Avatar lines up with the channel name, not with the middle of three text rows */
+.v3-tg-sh > .v3-tg-av { flex: none; margin-top: 1px; }
+.v3-tg-sh .v3-tg-chn h2 { line-height: 1.25; }
 .v3-tg-sh .v3-tg-chn h2 { font-size: 18px; }
 .v3-tg-warn { margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff3d6; color: #7a4f00; font-size: 13px; line-height: 1.45; }
 .v3-tg-warn.is-bad { background: #fde2df; color: #8a2216; }
