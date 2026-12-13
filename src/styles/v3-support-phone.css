@@ -194,3 +194,8 @@
   .v3-sp-pnone { min-height: max(280px, calc(100dvh - 420px)); }
   .v3-sp-pnone.is-g { min-height: max(320px, calc(100dvh - 380px)); }
 }
+/* the conversation in its own framed window, so it reads apart from the templates and the reply */
+@media (max-width: 767px) {
+  .v3-sp-sheet .v3-sp-thread { max-height: 46vh; padding: 12px; border: 1px solid #e3e6ec; border-radius: 16px; background: #f8f9fb; overflow-y: auto; }
+  .v3-sp-sheet .v3-sp-thread .v3-sp-bub:not(.is-me) { background: #fff; box-shadow: inset 0 0 0 1px #eceef2; }
+}
